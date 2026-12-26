@@ -27,7 +27,7 @@ fn an_invalid_bundle_is_rejected_before_a_window() {
   };
   let error = resolve(&command).expect_err("a directory without a manifest must fail");
   assert!(
-    error.to_string().contains("not a valid DSB-2 tree"),
+    error.to_string().contains("not a valid DSB-1 bundle"),
     "{error}"
   );
 }

@@ -1,16 +1,18 @@
 # dawn build helper.
 #
-# Keep this file boring: every target maps to one cargo command. Installation is
-# deliberately not a target. Copy the release binary where you want it, and let
-# your package manager own the dependency and greetd setup.
+# Build, check, preview, and install targets for local use. The greeter still
+# expects a greetd config and system paths set up separately, as documented in
+# docs/installation.md.
 
 CARGO ?= cargo
 BIN := target/release/dawn
-# Preview the neutral config by default. Point CONFIG at any example.
-CONFIG ?= examples/config.toml
+PREFIX ?= /usr/local
+DESTDIR ?=
+# Preview a showcase theme by default. Point CONFIG at any theme config.
+CONFIG ?= examples/themes/kinich/config.toml
 PREVIEW ?= dawn-preview.png
 
-.PHONY: all build release test lint audit fmt fmt-check check-config preview clean help
+.PHONY: all build release install test lint audit fmt fmt-check check-config preview clean help
 
 all: build
 
@@ -20,6 +22,10 @@ build:
 	$(CARGO) build --release --locked
 
 release: build
+
+install:
+	@test -x $(BIN) || { echo "missing $(BIN); run make build first" >&2; exit 1; }
+	install -Dm755 $(BIN) $(DESTDIR)$(PREFIX)/bin/dawn
 
 test:
 	$(CARGO) test --locked
@@ -39,7 +45,7 @@ fmt-check:
 	$(CARGO) fmt --check
 
 check-config: build
-	$(BIN) --config examples/config.toml --check-config
+	$(BIN) --config src/default-config.toml --check-config
 
 preview: build
 	$(BIN) --config $(CONFIG) --screenshot $(PREVIEW) --size 1920x1080
@@ -51,13 +57,15 @@ help:
 	@printf '%s\n' \
 		'dawn make targets:' \
 		'  build            release build with Cargo.lock' \
+		'  install          install the built binary to PREFIX/bin' \
 		'  test             cargo test' \
 		'  lint             cargo clippy with warnings denied' \
 		'  audit            cargo deny check (advisories, licenses, sources)' \
 		'  fmt              format the tree' \
 		'  fmt-check        check formatting in CI' \
-		'  check-config     validate the default example config' \
+		'  check-config     validate the built-in default config' \
 		'  preview          render CONFIG to PREVIEW' \
 		'  clean            cargo clean' \
 		'' \
-		'Installation is intentionally not a make target. See docs/installation.md.'
+		'Install with make install or copy target/release/dawn elsewhere.' \
+		'See docs/installation.md for greetd and theme setup.'

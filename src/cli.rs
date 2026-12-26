@@ -15,17 +15,9 @@ pub enum Command {
   Run(Cli),
   Dev(DevCommand),
   Theme(ThemeCommand),
-  Rituals(RitualsCommand),
   Audio(crate::audio::AudioCommand),
   Init(InitCommand),
   Completions(Shell),
-}
-
-/// Ritual state maintenance. These commands never touch the login path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RitualsCommand {
-  Status,
-  Reset,
 }
 
 /// Options for the windowed hot-reload theme studio.
@@ -35,7 +27,7 @@ pub enum RitualsCommand {
 /// combine with a normal run's screenshot or TTY options.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DevCommand {
-  /// A config file or a DSB bundle directory.
+  /// A config file or a DSB-1 bundle directory.
   pub path: Option<PathBuf>,
   /// An installed theme id, resolved exactly like `--theme`.
   pub theme: Option<String>,
@@ -92,8 +84,6 @@ pub enum ThemeCommand {
     paths: Vec<PathBuf>,
     force: bool,
     system: bool,
-    /// Upgrade revision 1 trees before installing them.
-    migrate: bool,
   },
   Remove {
     id: String,
@@ -171,7 +161,7 @@ pub struct Cli {
                 cardless or card layouts, widgets, and a theme store.",
   args_conflicts_with_subcommands = true,
   after_help = "THEMES:
-    A DSB-2 bundle is a directory with theme.toml, config.toml, preview.webp,
+    A DSB-1 bundle is a directory with theme.toml, config.toml, preview.webp,
     and an assets/ root. `dawn new NAME` scaffolds one, `dawn check PATH`
     validates a tree, and `dawn add PATH` installs it into the system store
     /usr/share/dawn/themes. `dawn use ID` switches the theme the next login
@@ -210,10 +200,10 @@ enum Subcommand {
   #[command(alias = "install", alias = "i")]
   Add(AddArgs),
 
-  /// Validate a DSB-2 bundle tree without installing it
+  /// Validate a DSB-1 bundle tree without installing it
   Check(CheckArgs),
 
-  /// Create a minimal DSB-2 bundle
+  /// Create a minimal DSB-1 bundle
   New(NewArgs),
 
   /// Run a windowed dry-run greeter that reloads a theme when it changes
@@ -226,28 +216,11 @@ enum Subcommand {
   /// Write a commented first-run config
   Init(InitArgs),
 
-  /// Show or reset the local ritual state
-  Rituals(RitualsArgs),
-
   /// List or test ALSA output devices
   Audio(AudioArgs),
 
   /// Print a shell completion script to stdout
   Completions(CompletionsArgs),
-}
-
-#[derive(Debug, Args)]
-struct RitualsArgs {
-  #[command(subcommand)]
-  action: RitualsAction,
-}
-
-#[derive(Debug, ClapSubcommand)]
-enum RitualsAction {
-  /// Print the streak, best streak, and unlocked achievements
-  Status,
-  /// Remove the local ritual state file
-  Reset,
 }
 
 #[derive(Debug, Args)]
@@ -279,16 +252,8 @@ struct AddArgs {
   force: bool,
 
   /// Install into the user store instead of the system store
-  #[arg(short = 'u', long, conflicts_with = "system")]
+  #[arg(short = 'u', long)]
   user: bool,
-
-  /// Install into /usr/share/dawn/themes (the default)
-  #[arg(long)]
-  system: bool,
-
-  /// Upgrade a revision 1 bundle to DSB-2 before installing it
-  #[arg(long)]
-  migrate: bool,
 }
 
 #[derive(Debug, Args)]
@@ -326,7 +291,7 @@ struct UseArgs {
 
 #[derive(Debug, Args)]
 struct DevArgs {
-  /// Config file or DSB bundle directory to watch
+  /// Config file or DSB-1 bundle directory to watch
   #[arg(value_name = "PATH")]
   path: Option<PathBuf>,
 
@@ -350,12 +315,8 @@ struct RemoveArgs {
   id: String,
 
   /// Remove from the user store instead of the system store
-  #[arg(short = 'u', long, conflicts_with = "system")]
+  #[arg(short = 'u', long)]
   user: bool,
-
-  /// Remove from /usr/share/dawn/themes (the default)
-  #[arg(long)]
-  system: bool,
 }
 
 #[derive(Debug, Args)]
@@ -416,14 +377,12 @@ fn from_root(root: Root) -> Result<Command, clap::Error> {
     Some(Subcommand::Add(args)) => Command::Theme(ThemeCommand::Add {
       paths: args.paths,
       force: args.force,
-      // The system store is the default, so `--system` is accepted but
-      // redundant; only `--user` turns it off.
-      system: args.system || !args.user,
-      migrate: args.migrate,
+      // The system store is the default, so only `--user` turns it off.
+      system: !args.user,
     }),
     Some(Subcommand::Remove(args)) => Command::Theme(ThemeCommand::Remove {
       id: args.id,
-      system: args.system || !args.user,
+      system: !args.user,
     }),
     Some(Subcommand::Init(args)) => Command::Init(InitCommand {
       target: match args.config {
@@ -431,10 +390,6 @@ fn from_root(root: Root) -> Result<Command, clap::Error> {
         None => InitTarget::System,
       },
       force: args.force,
-    }),
-    Some(Subcommand::Rituals(args)) => Command::Rituals(match args.action {
-      RitualsAction::Status => RitualsCommand::Status,
-      RitualsAction::Reset => RitualsCommand::Reset,
     }),
     Some(Subcommand::Audio(args)) => Command::Audio(match args.action {
       AudioAction::Devices => crate::audio::AudioCommand::Devices,

@@ -97,7 +97,6 @@ impl App {
         if self.cancel_requested {
           return false;
         }
-        crate::rituals::on_success(&self.rituals);
         self.audio.play(AudioEvent::Success);
         self.prompt = None;
         self.status = None;

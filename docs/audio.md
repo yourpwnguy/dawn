@@ -1,9 +1,9 @@
 # Audio
 
 dawn can play theme audio: a looping bed under the login screen and short
-sounds for typing, focus, submit, success, failure, and the optional rituals
-layer. Every shipped example enables it, and the default device is `auto`, so a
-tester does not have to edit a theme for their own sound card.
+sounds for typing, focus, submit, success, failure, and config problems. Every
+shipped example enables it, and the default device is `auto`, so a tester does
+not have to edit a theme for their own sound card.
 
 Sound is still a machine policy. The host config can mute it, cap the volume,
 and choose a device. A theme supplies the files and the sound design, not the
@@ -118,11 +118,6 @@ happens silently; use a shorter loop or a separate ambient file.
 | `failure` | Authentication is rejected. |
 | `cancel` | Escape or cancel aborts the attempt. |
 | `session_change` | The session picker selection changes. |
-| `rarity_common` | A common boot drop. |
-| `rarity_rare` | A rare boot drop. |
-| `rarity_saga` | A saga boot drop. |
-| `milestone` | A streak milestone was reached. |
-| `achievement` | An achievement unlocked. |
 | `error_config` | The startup check found a config problem. |
 
 Key clicks are capped at 12 per second no matter what the config asks for. On
@@ -149,9 +144,11 @@ wallpapers, not for event sounds.
 At boot there is no PipeWire or PulseAudio session. dawn talks to ALSA
 directly. `device = "auto"` asks ALSA for playback hints, prefers analog
 `sysdefault`/`front`, then `plughw`/`hw`, and keeps `default` last. Loopback
-cards and helper PCMs are skipped, and HDMI is demoted below analog. If nothing
-opens it stays silent. A configured device that cannot be opened is not
-retried: dawn logs one warning and the login continues without sound.
+cards and helper PCMs are skipped, and HDMI is demoted below analog. If a
+pinned device cannot be opened, playback falls back through the same auto
+candidate chain, including `default`, so a dry run inside a desktop session can
+use the running sound server. If nothing opens it logs one warning and stays
+silent; the login continues without sound.
 
 On a real machine, ask ALSA what it can see and test the exact name:
 
@@ -190,39 +187,6 @@ machine switch still wins. Use the environment switch while authoring:
 DAWN_AUDIO=1 dawn dev examples/themes/hutao-montagem
 ```
 
-## Rituals
-
-Rituals are opt-in streaks, milestones, rarity drops, and achievements. They
-are per machine, never per user, and store counts and dates only.
-
-```toml
-[rituals]
-enabled = true
-achievements = true      # off by default
-state_path = "/var/lib/dawn/rituals.toml"
-seed = "date"            # or "boot"
-```
-
-With no `state_path`, dawn uses `$XDG_STATE_HOME/dawn/rituals.toml` or
-`$HOME/.local/state/dawn/rituals.toml`. If neither is usable, rituals stay off
-for the run with one warning. The file is written after a successful login and
-at boot, atomically, with mode 0600.
-
-Boot drops use the configured weights, `common = 70`, `rare = 25`, `saga = 5`
-by default. `seed = "date"` gives the same drop for every boot on a local date;
-`seed = "boot"` rolls every boot.
-
-Achievements: `first_login`, `first_week`, `night_owl`, `early_bird`,
-`weekend`, `comeback`.
-
-```sh
-dawn rituals status   # streak, best streak, last login, achievements
-dawn rituals reset    # remove the state file
-```
-
-The next boot plays any pending milestone or achievement sound, then clears it.
-Rituals never change authentication and never delay the handoff.
-
 ## Design rules
 
 These are hard requirements, not preferences:
@@ -241,9 +205,6 @@ These are hard requirements, not preferences:
    wallpapers: relative, no `..`, no symlinks.
 7. Loud surprises are a bug. Shipped assets should peak at or below -3 dBFS;
    `dawn check` warns above that. The default master volume is 60.
-8. Rituals are opt-in, local, resettable, and cosmetic. They never change what
-   authentication accepts, how long it takes, or what the user sees about other
-   accounts.
 
 Non-goals: network audio, user-generated code, playback after the handoff,
 per-user tracking, changes to PAM or greetd ordering, and use of the session
@@ -259,8 +220,6 @@ audio stack.
 | Corrupt file | One warning naming the path; that voice is silent. |
 | Queue full | Sound is dropped; a counter is logged at exit when verbose. |
 | Ambient decode error mid-loop | Ambient stops, one warning; events continue. |
-| State file corrupt | Warning, fresh state, rituals continue. |
-| State path not writable | Warning, rituals disabled for the run. |
 | `stop_on_login` join timeout | Detach the thread and exit; the session is not delayed. |
 
 ## Security and privacy
@@ -274,7 +233,6 @@ audio stack.
   ambient files never use a subprocess. Device names come from config, but they
   are passed as ALSA strings, never through a shell.
 - The mixer thread never reads credentials, config, or the greetd socket.
-- Ritual state contains counts and dates only. It is not a login history.
 - Muting is always available: host `[audio].enabled = false`, `DAWN_AUDIO=0`,
   or a machine policy file managed by the package.
 - Audio assets are treated as untrusted input from the theme.

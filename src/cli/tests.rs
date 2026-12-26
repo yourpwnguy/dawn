@@ -5,9 +5,7 @@ use clap_complete::Shell;
 
 use crate::audio::AudioCommand;
 
-use super::{
-  Cli, Command, DevCommand, InitCommand, InitTarget, RitualsCommand, Root, ThemeCommand, parse_size,
-};
+use super::{Cli, Command, DevCommand, InitCommand, InitTarget, Root, ThemeCommand, parse_size};
 
 fn parse(args: &[&str]) -> Result<Command, clap::Error> {
   let mut argv = vec!["dawn"];
@@ -107,7 +105,6 @@ fn parses_theme_commands_with_system_as_the_default() {
       paths: vec!["one".into(), "two".into()],
       force: false,
       system: true,
-      migrate: false
     }))
   );
   assert_eq!(
@@ -116,27 +113,10 @@ fn parses_theme_commands_with_system_as_the_default() {
       paths: vec!["one".into()],
       force: false,
       system: false,
-      migrate: false
     }))
   );
-  assert_eq!(
-    parse(&["add", "one", "--system"]).ok(),
-    Some(Command::Theme(ThemeCommand::Add {
-      paths: vec!["one".into()],
-      force: false,
-      system: true,
-      migrate: false
-    }))
-  );
-  assert_eq!(
-    parse(&["add", "one", "--migrate"]).ok(),
-    Some(Command::Theme(ThemeCommand::Add {
-      paths: vec!["one".into()],
-      force: false,
-      system: true,
-      migrate: true
-    }))
-  );
+  assert!(parse(&["add", "one", "--system"]).is_err());
+  assert!(parse(&["add", "one", "--migrate"]).is_err());
   assert_eq!(
     parse(&["check", "one"]).ok(),
     Some(Command::Theme(ThemeCommand::Check { path: "one".into() }))
@@ -194,20 +174,6 @@ fn init_targets_and_short_flags_parse() {
   assert!(parse(&["init", "-u"]).is_err());
   assert!(parse(&["init", "extra"]).is_err());
   assert!(parse(&["new"]).is_err());
-}
-
-#[test]
-fn rituals_status_and_reset_parse() {
-  assert_eq!(
-    parse(&["rituals", "status"]).ok(),
-    Some(Command::Rituals(RitualsCommand::Status))
-  );
-  assert_eq!(
-    parse(&["rituals", "reset"]).ok(),
-    Some(Command::Rituals(RitualsCommand::Reset))
-  );
-  assert!(parse(&["rituals"]).is_err());
-  assert!(parse(&["rituals", "nope"]).is_err());
 }
 
 #[test]
@@ -291,7 +257,6 @@ fn subcommand_aliases_are_equivalent() {
     paths: vec!["one".into()],
     force: false,
     system: true,
-    migrate: false,
   });
   for alias in ["add", "install", "i"] {
     assert_eq!(parse(&[alias, "one"]).ok(), Some(add.clone()), "{alias}");
@@ -335,7 +300,6 @@ fn short_theme_flags_round_trip_exactly() {
       paths: vec!["one".into()],
       force: true,
       system: false,
-      migrate: false
     }))
   );
   assert_eq!(
@@ -419,9 +383,12 @@ fn completions_parse_for_each_shell() {
 }
 
 #[test]
-fn user_and_system_flags_conflict() {
+fn removed_flags_and_commands_are_rejected() {
   assert!(parse(&["add", "one", "--user", "--system"]).is_err());
   assert!(parse(&["remove", "midnight", "--user", "--system"]).is_err());
+  assert!(parse(&["remove", "midnight", "--system"]).is_err());
+  assert!(parse(&["rituals", "status"]).is_err());
+  assert!(parse(&["rituals"]).is_err());
 }
 
 #[test]

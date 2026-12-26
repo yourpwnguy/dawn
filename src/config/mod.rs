@@ -21,7 +21,6 @@ use std::time::Duration;
 use crate::audio::AudioConfig;
 use crate::color::Rgb;
 use crate::layout::{Anchor, Fit, Placement};
-use crate::rituals::RitualsConfig;
 use raw::RawConfig;
 use validate::Validator;
 

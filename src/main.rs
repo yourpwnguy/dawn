@@ -36,7 +36,6 @@ fn main() -> ExitCode {
 
   let cli = match command {
     Command::Theme(command) => return dawn::theme::cli::run(command),
-    Command::Rituals(command) => return dawn::rituals::run_cli(command),
     Command::Audio(command) => return dawn::audio::run_cli(command),
     Command::Init(command) => return dawn::init::run(command),
     Command::Dev(command) => {
@@ -223,7 +222,6 @@ fn check_config(loaded: &LoadedConfig, sessions: &[Session], report: &Report) ->
   }
   println!("gpu: {}", loaded.config.gpu.summary());
   println!("audio: {}", loaded.config.audio.summary());
-  println!("rituals: {}", loaded.config.rituals.summary());
 
   if loaded.issues.is_empty() {
     println!("issues: none");

@@ -30,8 +30,6 @@ pub struct Config {
   pub gpu: GpuConfig,
   /// Audio policy from the host plus the selected theme's sound content.
   pub audio: AudioConfig,
-  /// Opt-in streaks, milestones, drops, and achievements.
-  pub rituals: RitualsConfig,
   /// Dragging and where the dragged positions are remembered.
   pub layout: LayoutConfig,
   pub sessions: SessionsConfig,
@@ -282,7 +280,6 @@ impl Default for Config {
       power: PowerConfig::default(),
       gpu: GpuConfig::default(),
       audio: AudioConfig::default(),
-      rituals: RitualsConfig::default(),
       layout: LayoutConfig {
         save: false,
         file: None,

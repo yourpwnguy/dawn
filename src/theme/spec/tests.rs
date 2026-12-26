@@ -23,8 +23,6 @@ fn scaffold_passes_with_zero_issues() {
   let dir = scaffold("scaffold");
   let check = check_tree(&dir);
   assert!(check.ok(), "{:?}", check.issues);
-  assert_eq!(check.revision, Some(2));
-  assert!(check.warnings.is_empty(), "{:?}", check.warnings);
   let preview = std::fs::metadata(dir.join(PREVIEW_FILE)).expect("preview");
   assert_ne!(preview.len(), 0, "preview must not be empty");
   std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
@@ -99,6 +97,15 @@ fn escaping_reference_is_rule_three_and_root_reference_is_rule_two() {
   std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
 }
 
+#[test]
+fn root_level_files_are_rule_two() {
+  let dir = scaffold("root-file");
+  std::fs::write(dir.join("wallpaper.mp4"), b"not a bundle asset").expect("root file");
+  let check = check_tree(&dir);
+  assert!(rules(&check).contains(&2), "{:?}", check.issues);
+  std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
+}
+
 #[cfg(unix)]
 #[test]
 fn symlink_escape_is_rule_three() {
@@ -110,11 +117,12 @@ fn symlink_escape_is_rule_three() {
 }
 
 #[test]
-fn unknown_revision_is_rule_five() {
-  let dir = scaffold("revision");
+fn wrong_schema_is_rule_five() {
+  let dir = scaffold("schema");
+  let manifest = std::fs::read_to_string(dir.join("theme.toml")).expect("manifest");
   std::fs::write(
     dir.join("theme.toml"),
-    "[spec]\nrevision = 9\n[bundle]\nid = \"probe\"\nname = \"Probe\"\n",
+    manifest.replace("schema = 1", "schema = 9"),
   )
   .expect("manifest");
   let check = check_tree(&dir);
@@ -122,7 +130,7 @@ fn unknown_revision_is_rule_five() {
   assert!(
     check.issues[0]
       .message
-      .contains("unsupported spec revision 9")
+      .contains("unsupported bundle schema 9")
   );
   std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
 }
@@ -139,27 +147,5 @@ fn zero_authors_is_rule_seven() {
   std::fs::write(dir.join("theme.toml"), manifest).expect("manifest");
   let check = check_tree(&dir);
   assert_eq!(rules(&check), vec![7]);
-  std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
-}
-
-#[test]
-fn revision_one_passes_with_one_warning() {
-  let dir = scaffold("legacy");
-  std::fs::write(
-    dir.join("theme.toml"),
-    "schema = 1\nid = \"probe\"\nname = \"Probe\"\n",
-  )
-  .expect("manifest");
-  // The scaffold preview is still valid, but DSB-1 did not require assets/.
-  std::fs::remove_dir_all(dir.join("assets")).expect("remove assets");
-  let check = check_tree(&dir);
-  assert!(check.ok(), "{:?}", check.issues);
-  assert_eq!(check.revision, Some(1));
-  assert_eq!(check.warnings.len(), 1);
-  assert!(
-    check.warnings[0].contains("--migrate"),
-    "{:?}",
-    check.warnings
-  );
   std::fs::remove_dir_all(dir.parent().expect("parent")).expect("cleanup");
 }

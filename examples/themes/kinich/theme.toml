@@ -4,3 +4,10 @@ name = "Tactical HUD"
 version = "1.0.0"
 description = "A gamified contract terminal on an acid-yellow field, with a live mission ticker, boot log, and target marks."
 preview = "preview.webp"
+
+[engine]
+min = "0.7.0"
+
+[[author]]
+name = "dawn contributors"
+role = "layout, palette, artwork"

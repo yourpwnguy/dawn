@@ -16,7 +16,7 @@ use crate::audio::{AmbientSpec, AudioConfig, Event, EventSound, Retrigger};
 use crate::color::Rgb;
 use crate::config::raw::{
   Field, RawAmbient, RawAudio, RawAudioEvent, RawBackgroundOverride, RawConfig, RawField, RawGpu,
-  RawParticles, RawRituals, RawSplash, RawTicker, RawTransition, RawWidgetPlate,
+  RawParticles, RawSplash, RawTicker, RawTransition, RawWidgetPlate,
 };
 use crate::config::{
   AuthConfig, BackgroundConfig, BackgroundKind, BackgroundOverride, BatteryConfig, BatteryStyle,
@@ -31,7 +31,6 @@ use crate::config::{
   UiConfig, UsernamePrefill, WeekStart, WidgetLayer, WidgetLook, WidgetPlate, WidgetState,
 };
 use crate::layout::{Anchor, Fit, Placement};
-use crate::rituals::{DropSeed, DropWeights, RitualsConfig};
 
 const MAX_PATH_CHARS: usize = 1024;
 const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;

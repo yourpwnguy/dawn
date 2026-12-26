@@ -31,7 +31,6 @@ use crate::auth::model::{Launch, NoticeKind, Prompt, PromptKind};
 use crate::auth::worker::{Event, WorkerHandle};
 use crate::config::{Config, MotionMoment, SESSION_FLASH_MS};
 use crate::plugin::{self, Plugin};
-use crate::rituals::RitualsConfig;
 use crate::session::Session;
 use crate::sysinfo::{BatterySnapshot, SystemSnapshot};
 use crate::ui::input::TextInput;
@@ -131,8 +130,6 @@ pub struct App {
   splash: Option<SplashState>,
   /// Theme audio. Disabled unless the window attached a running mixer.
   audio: AudioHandle,
-  /// Ritual rules copied out of the config. Empty unless enabled.
-  rituals: RitualsConfig,
 }
 
 impl Drop for App {

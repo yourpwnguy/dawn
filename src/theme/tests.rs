@@ -19,17 +19,24 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn install(root: &std::path::Path, id: &str) {
   let dir = root.join(id);
-  std::fs::create_dir_all(&dir).expect("create theme");
+  std::fs::create_dir_all(dir.join("assets")).expect("create theme");
   std::fs::write(
     dir.join("theme.toml"),
-    format!("schema = 1\nid = \"{id}\"\nname = \"{id}\"\n"),
+    format!(
+      "schema = 1\nid = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\n\
+       description = \"A test theme.\"\npreview = \"preview.webp\"\n\n\
+       [engine]\nmin = \"0.1.0\"\n\n[[author]]\nname = \"Test\"\nrole = \"test\"\n"
+    ),
   )
   .expect("manifest");
   std::fs::write(
     dir.join("config.toml"),
-    "[theme]\npreset = \"glass-dark\"\n",
+    "[theme]\npreset = \"glass-dark\"\n\n[layout]\nsave = false\n",
   )
   .expect("config");
+  let pixels = vec![0u8; 16 * 16 * 3];
+  let preview = crate::theme::scaffold::encode_webp(&pixels, 16, 16).expect("encode preview");
+  std::fs::write(dir.join("preview.webp"), preview).expect("preview");
 }
 
 #[test]

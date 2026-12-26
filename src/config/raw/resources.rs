@@ -77,35 +77,6 @@ pub struct RawAudioEvent {
   pub max_ms: Option<Field>,
 }
 
-/// The opt-in rituals layer.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RawRituals {
-  #[serde(default)]
-  pub enabled: Option<Field>,
-  #[serde(default)]
-  pub state_path: Option<Field>,
-  #[serde(default)]
-  pub achievements: Option<Field>,
-  #[serde(default)]
-  pub drops: Option<Field>,
-  #[serde(default)]
-  pub seed: Option<Field>,
-  #[serde(default)]
-  pub weights: Option<RawRitualWeights>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RawRitualWeights {
-  #[serde(default)]
-  pub common: Option<Field>,
-  #[serde(default)]
-  pub rare: Option<Field>,
-  #[serde(default)]
-  pub saga: Option<Field>,
-}
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RawSessions {

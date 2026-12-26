@@ -34,7 +34,6 @@ pub mod fsutil;
 pub mod init;
 pub mod layout;
 pub mod plugin;
-pub mod rituals;
 pub mod secret;
 pub mod session;
 pub mod sysinfo;

@@ -17,11 +17,11 @@ use std::process::ExitCode;
 use crate::config::{ENV_CONFIG, SYSTEM_CONFIG};
 use crate::fsutil::write_atomic;
 use crate::init::DEFAULT_CONFIG;
-use crate::theme::{Origin, list, valid_id};
+use crate::theme::{Origin, list, valid_spec_id};
 
 /// Runs `dawn use ID` and turns every outcome into an exit code.
 pub fn run(id: &str, explicit: Option<&Path>) -> ExitCode {
-  if !valid_id(id) {
+  if !valid_spec_id(id) {
     eprintln!("dawn: invalid theme id {id:?}");
     return ExitCode::FAILURE;
   }

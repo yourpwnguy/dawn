@@ -22,8 +22,7 @@ pub fn run(command: ThemeCommand) -> ExitCode {
       paths,
       force,
       system,
-      migrate,
-    } => add(&paths, force, system, migrate),
+    } => add(&paths, force, system),
     ThemeCommand::Remove { id, system } => remove(&id, system),
     ThemeCommand::Use { id, config } => super::select::run(&id, config.as_deref()),
   }
@@ -63,8 +62,8 @@ fn print_active(entries: &[ThemeEntry]) {
   }
 }
 
-fn add(paths: &[PathBuf], force: bool, system: bool, migrate: bool) -> ExitCode {
-  match super::add_with_migration(paths, force, system, migrate) {
+fn add(paths: &[PathBuf], force: bool, system: bool) -> ExitCode {
+  match super::add(paths, force, system) {
     Ok(added) => {
       for theme in &added {
         let action = if theme.replaced {
@@ -75,7 +74,7 @@ fn add(paths: &[PathBuf], force: bool, system: bool, migrate: bool) -> ExitCode 
         println!(
           "{action} {} {} ({})",
           theme.entry.id,
-          theme.entry.version.as_deref().unwrap_or("-"),
+          theme.entry.version,
           theme.entry.path.display()
         );
       }
@@ -99,20 +98,12 @@ fn next_step(id: &str) -> String {
   format!("next: select it with `dawn use {id}`")
 }
 
-/// Full DSB-2 validation of an uninstalled tree.
+/// Full DSB-1 validation of an uninstalled tree.
 ///
 /// The report shape is normative: one line per problem, `rule <n>: <file>:
-/// <what>`. A revision 1 tree still passes, with one warning that names the
-/// migration command.
+/// <what>`.
 fn check(path: &std::path::Path) -> ExitCode {
   let report = super::check_tree(path);
-  match report.revision {
-    Some(revision) => println!("revision {revision}"),
-    None => println!("revision unknown"),
-  }
-  for warning in &report.warnings {
-    println!("warning: {warning}");
-  }
   for issue in &report.issues {
     println!("{issue}");
   }
@@ -127,7 +118,7 @@ fn check(path: &std::path::Path) -> ExitCode {
 
 fn new(parent: &std::path::Path, name: &str, id: Option<&str>) -> ExitCode {
   let id = match id {
-    Some(id) if super::valid_id(id) => id.to_string(),
+    Some(id) if super::valid_spec_id(id) => id.to_string(),
     Some(id) => {
       eprintln!("dawn: invalid bundle id {id:?}: use [a-z0-9][a-z0-9_-]*");
       return ExitCode::FAILURE;
@@ -176,7 +167,7 @@ fn print_table(entries: &[ThemeEntry]) {
     .max(2);
   let version_width = entries
     .iter()
-    .map(|entry| entry.version.as_deref().unwrap_or("-").len())
+    .map(|entry| entry.version.len())
     .max()
     .unwrap_or(7)
     .max(7);
@@ -188,7 +179,7 @@ fn print_table(entries: &[ThemeEntry]) {
     println!(
       "{:<id_width$}  {:<version_width$}  {:<8}  {}",
       entry.id,
-      entry.version.as_deref().unwrap_or("-"),
+      entry.version,
       origin_label(entry.origin),
       entry.name
     );

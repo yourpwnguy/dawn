@@ -1,4 +1,4 @@
-//! The DSB-2 bundle validator.
+//! The DSB-1 bundle validator.
 //!
 //! `dawn check` and `dawn add` both call [`check_tree`]. Keeping one validator
 //! means an uninstalled tree is judged by exactly the same code that decides
@@ -9,19 +9,17 @@
 //! `rule 2: config.toml: image "wallpaper.mp4" must live under assets/` can go
 //! straight to the normative sentence instead of guessing which check failed.
 //!
-//! Revision 1 trees are still accepted. They get one warning that names the
-//! migration command, and the documented DSB-1 looseness applies: authors are
-//! optional and the preview has no dimension or size ceiling. Revision 2 gets
-//! the strict checks.
+//! There is one schema version and one layout. Old revision 1 trees are not
+//! accepted and there is no migration path: the spec is the contract.
 
 use std::fmt;
 use std::path::Path;
 
 use walkdir::WalkDir;
 
-use super::manifest::{CURRENT_REVISION, Manifest, parse_semver, valid_spec_id};
+use super::manifest::{Manifest, parse_semver, validate_relative_asset};
 
-/// The preview cap from DSB-2 rule 1.
+/// The preview cap from rule 1.
 const MAX_PREVIEW_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_PREVIEW_WIDTH: u32 = 1600;
 const MAX_PREVIEW_HEIGHT: u32 = 1080;
@@ -48,10 +46,8 @@ impl fmt::Display for RuleIssue {
 #[derive(Debug, Clone)]
 pub struct TreeCheck {
   /// `None` when `theme.toml` could not be parsed at all.
-  pub revision: Option<u32>,
   pub manifest: Option<Manifest>,
   pub issues: Vec<RuleIssue>,
-  pub warnings: Vec<String>,
 }
 
 impl TreeCheck {
@@ -73,16 +69,14 @@ impl TreeCheck {
   }
 }
 
-/// Validates an uninstalled bundle tree against the highest revision it
-/// declares. Filesystem problems become rule issues rather than an early
-/// error, so a missing preview does not hide a broken config.
+/// Validates an uninstalled bundle tree against DSB-1. Filesystem
+/// problems become rule issues rather than an early error, so a missing
+/// preview does not hide a broken config.
 #[must_use]
 pub fn check_tree(dir: &Path) -> TreeCheck {
   let mut check = TreeCheck {
-    revision: None,
     manifest: None,
     issues: Vec::new(),
-    warnings: Vec::new(),
   };
 
   if !dir.is_dir() {
@@ -103,33 +97,20 @@ pub fn check_tree(dir: &Path) -> TreeCheck {
       return check;
     }
   };
-  check.revision = Some(manifest.revision);
   check.manifest = Some(manifest.clone());
 
-  if manifest.revision == CURRENT_REVISION {
-    check_artifacts(dir, &manifest, &mut check);
-    check_engine(&manifest, &mut check);
-    if manifest.authors.is_empty() {
-      check.issues.push(issue(
-        7,
-        "theme.toml",
-        "at least one [[author]] is required",
-      ));
-    }
-    check_root_files(dir, &mut check);
-  } else {
-    // Exactly one warning line. The command is part of the warning so a user
-    // who runs `dawn check` on an old bundle knows the next step.
-    check.warnings.push(format!(
-      "theme.toml: revision {} is legacy; migrate it with: dawn add {} --migrate --force",
-      manifest.revision,
-      super::shell_quote(dir)
+  check_artifacts(dir, &manifest, &mut check);
+  check_engine(&manifest, &mut check);
+  if manifest.authors.is_empty() {
+    check.issues.push(issue(
+      7,
+      "theme.toml",
+      "at least one [[author]] is required",
     ));
-    check_legacy_artifacts(dir, &manifest, &mut check);
   }
-
+  check_root_files(dir, &mut check);
   check_symlinks(dir, &mut check);
-  check_config(dir, manifest.revision, &mut check);
+  check_config(dir, &mut check);
   check
 }
 
@@ -146,13 +127,6 @@ fn check_artifacts(dir: &Path, manifest: &Manifest, check: &mut TreeCheck) {
       ),
     ));
   }
-  if !valid_spec_id(&manifest.id) {
-    check.issues.push(issue(
-      6,
-      "theme.toml",
-      format!("bundle id {:?} must match [a-z0-9][a-z0-9_-]*", manifest.id),
-    ));
-  }
   if !dir.join("config.toml").is_file() {
     check.issues.push(issue(
       1,
@@ -165,35 +139,7 @@ fn check_artifacts(dir: &Path, manifest: &Manifest, check: &mut TreeCheck) {
       .issues
       .push(issue(1, "assets/", "the assets directory is missing"));
   }
-  if manifest.preview.as_deref() != Some(PREVIEW_FILE) {
-    check.issues.push(issue(
-      1,
-      "theme.toml",
-      format!("preview must be {PREVIEW_FILE:?}"),
-    ));
-  }
   check_preview(dir, check);
-}
-
-/// The legacy tree only needs a manifest and a config. A declared preview must
-/// still exist, but DSB-1 never specified bounds.
-fn check_legacy_artifacts(dir: &Path, manifest: &Manifest, check: &mut TreeCheck) {
-  if !dir.join("config.toml").is_file() {
-    check.issues.push(issue(
-      1,
-      "config.toml",
-      "the complete run config is missing",
-    ));
-  }
-  if let Some(preview) = &manifest.preview
-    && !dir.join(preview).is_file()
-  {
-    check.issues.push(issue(
-      1,
-      preview,
-      "the preview named by the manifest does not exist",
-    ));
-  }
 }
 
 fn check_preview(dir: &Path, check: &mut TreeCheck) {
@@ -202,10 +148,7 @@ fn check_preview(dir: &Path, check: &mut TreeCheck) {
   }
 }
 
-/// Returns the reason a preview file is not acceptable, or `None` when it is.
-/// Migration calls this too: a legacy preview may be valid DSB-1 media but
-/// outside the revision 2 bounds, in which case migration regenerates it.
-pub(crate) fn preview_issue(path: &Path) -> Option<String> {
+fn preview_issue(path: &Path) -> Option<String> {
   let metadata = match std::fs::metadata(path) {
     Ok(metadata) if metadata.is_file() => metadata,
     Ok(_) => return Some("not a regular file".to_string()),
@@ -252,9 +195,7 @@ fn decode_webp(path: &Path) -> Result<(), String> {
 }
 
 fn check_engine(manifest: &Manifest, check: &mut TreeCheck) {
-  let Some(min) = manifest.engine_min.as_deref() else {
-    return;
-  };
+  let min = &manifest.engine_min;
   let (Some(required), Some(current)) =
     (parse_semver(min), parse_semver(env!("CARGO_PKG_VERSION")))
   else {
@@ -272,8 +213,8 @@ fn check_engine(manifest: &Manifest, check: &mut TreeCheck) {
   }
 }
 
-/// DSB-2 keeps media under `assets/`. A file sitting at the bundle root is the
-/// DSB-1 layout; migration is the only thing that moves it.
+/// The only files allowed at the bundle root are the manifest, the config,
+/// and the preview. Everything else lives under `assets/`.
 fn check_root_files(dir: &Path, check: &mut TreeCheck) {
   let entries = match std::fs::read_dir(dir) {
     Ok(entries) => entries,
@@ -295,7 +236,7 @@ fn check_root_files(dir: &Path, check: &mut TreeCheck) {
       check.issues.push(issue(
         2,
         &name,
-        "root-level media is the DSB-1 layout; move it into assets/ (see dawn add --migrate)",
+        "root-level files are not allowed; move media into assets/",
       ));
     }
   }
@@ -324,7 +265,7 @@ fn check_symlinks(dir: &Path, check: &mut TreeCheck) {
   }
 }
 
-fn check_config(dir: &Path, revision: u32, check: &mut TreeCheck) {
+fn check_config(dir: &Path, check: &mut TreeCheck) {
   let path = dir.join("config.toml");
   if !path.is_file() {
     return;
@@ -365,19 +306,13 @@ fn check_config(dir: &Path, revision: u32, check: &mut TreeCheck) {
       "layout.save must be false; theme bundles are read-only",
     ));
   }
-  check_references(&value, &[], dir, revision, check);
+  check_references(&value, &[], dir, check);
 }
 
 /// Walks the parsed config looking for asset references. We only treat `image`
 /// keys and `[plugins].dirs` as bundle assets. `sessions.dirs` points at
 /// system-wide desktop entries and is intentionally not a bundle path.
-fn check_references(
-  value: &toml::Value,
-  path: &[&str],
-  dir: &Path,
-  revision: u32,
-  check: &mut TreeCheck,
-) {
+fn check_references(value: &toml::Value, path: &[&str], dir: &Path, check: &mut TreeCheck) {
   match value {
     toml::Value::Table(table) => {
       for (key, child) in table {
@@ -386,14 +321,14 @@ fn check_references(
         if key == "image"
           && let Some(reference) = child.as_str()
         {
-          check_reference(reference, "image", dir, revision, check);
+          check_reference(reference, "image", dir, check);
         }
         if key == "file"
           && path.first() == Some(&"audio")
           && let Some(reference) = child.as_str()
         {
           let ambient = path.get(1) == Some(&"ambient");
-          check_reference(reference, "audio file", dir, revision, check);
+          check_reference(reference, "audio file", dir, check);
           check_audio_limits(reference, ambient, dir, check);
         }
         if key == "dirs"
@@ -402,16 +337,16 @@ fn check_references(
         {
           for entry in entries {
             if let Some(reference) = entry.as_str() {
-              check_reference(reference, "plugin directory", dir, revision, check);
+              check_reference(reference, "plugin directory", dir, check);
             }
           }
         }
-        check_references(child, &next, dir, revision, check);
+        check_references(child, &next, dir, check);
       }
     }
     toml::Value::Array(values) => {
       for value in values {
-        check_references(value, path, dir, revision, check);
+        check_references(value, path, dir, check);
       }
     }
     _ => {}
@@ -450,8 +385,8 @@ fn check_audio_limits(reference: &str, ambient: bool, dir: &Path, check: &mut Tr
   }
 }
 
-fn check_reference(reference: &str, what: &str, dir: &Path, revision: u32, check: &mut TreeCheck) {
-  if super::manifest::validate_relative_asset(reference).is_err() {
+fn check_reference(reference: &str, what: &str, dir: &Path, check: &mut TreeCheck) {
+  if validate_relative_asset(reference).is_err() {
     check.issues.push(issue(
       3,
       "config.toml",
@@ -459,19 +394,17 @@ fn check_reference(reference: &str, what: &str, dir: &Path, revision: u32, check
     ));
     return;
   }
-  if revision == CURRENT_REVISION {
-    let inside_assets = Path::new(reference)
-      .components()
-      .next()
-      .is_some_and(|component| component.as_os_str() == "assets");
-    if !inside_assets {
-      check.issues.push(issue(
-        2,
-        "config.toml",
-        format!("{what} {reference:?} must live under assets/"),
-      ));
-      return;
-    }
+  let inside_assets = Path::new(reference)
+    .components()
+    .next()
+    .is_some_and(|component| component.as_os_str() == "assets");
+  if !inside_assets {
+    check.issues.push(issue(
+      2,
+      "config.toml",
+      format!("{what} {reference:?} must live under assets/"),
+    ));
+    return;
   }
   let resolved = dir.join(reference);
   if !resolved.exists() {
@@ -499,7 +432,8 @@ fn relative(dir: &Path, path: &Path) -> String {
 /// the file, so strip the duplicate prefix once instead of printing it twice.
 fn manifest_error(error: &str, dir: &Path) -> String {
   let prefix = format!("{}: ", dir.join("theme.toml").display());
-  error.strip_prefix(&prefix).unwrap_or(error).to_string()
+  let message = error.strip_prefix(&prefix).unwrap_or(error);
+  message.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

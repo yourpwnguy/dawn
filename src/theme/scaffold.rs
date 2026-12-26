@@ -1,4 +1,4 @@
-//! `dawn new`: create a minimal, valid DSB-2 bundle.
+//! `dawn new`: create a minimal, valid DSB-1 bundle.
 //!
 //! The command exists so nobody has to reverse-engineer the spec from an
 //! example. It writes the four required artifacts into a sibling staging
@@ -46,7 +46,7 @@ pub fn slug(name: &str) -> Option<String> {
 ///
 /// The parent directory is created when missing. The target must not already
 /// exist: silently merging into an existing bundle would make `dawn new` a
-/// destructive command. `dawn add --migrate` is the way to upgrade a tree.
+/// destructive command.
 pub fn create(parent: &Path, id: &str, name: &str) -> Result<PathBuf, String> {
   if !valid_spec_id(id) {
     return Err(format!("invalid bundle id {id:?}: use [a-z0-9][a-z0-9_-]*"));
@@ -119,33 +119,31 @@ fn manifest(id: &str, name: &str) -> String {
   // backslashes in a display name cannot break the manifest.
   let name = toml::Value::String(name.to_string()).to_string();
   format!(
-    r#"# DSB-2 bundle manifest. The normative text is docs/bundle-spec.md.
+    r#"# DSB-1 bundle manifest. The normative text is docs/bundle-spec.md.
 # Fill in your name and role below before publishing. An empty author list is
 # rejected by rule 7.
-[spec]
-revision = 2
-
-[bundle]
+schema = 1
 id = "{id}"
 name = {name}
 version = "0.1.0"
 description = "A new dawn theme."
 preview = "preview.webp"
 
-[bundle.engine]
-min = "0.5.0"
+[engine]
+min = "{}"
 
 [[author]]
 name = "Your Name" # TODO: replace with your name
 role = "author" # TODO: what you made, for example layout, palette, artwork
-"#
+"#,
+    env!("CARGO_PKG_VERSION")
   )
 }
 
 /// A minimal bundle config. It is deliberately built around a gradient so a
 /// freshly scaffolded bundle has no asset references and `dawn check` can pass
 /// before the author adds a single file.
-const CONFIG: &str = r##"# dawn bundle config (DSB-2). This is a complete run config: when the bundle is
+const CONFIG: &str = r##"# dawn bundle config (DSB-1). This is a complete run config: when the bundle is
 # selected it replaces the machine config, apart from the GPU selection.
 # Every key is optional; these are the values a new theme starts from.
 [ui]
@@ -191,14 +189,8 @@ fn preview_webp() -> Result<Vec<u8>, String> {
   encode_webp(&pixels, PREVIEW_WIDTH, PREVIEW_HEIGHT)
 }
 
-/// The gradient used by `dawn new` and by migration when a legacy tree had no
-/// preview. Exposed at crate scope so both paths produce the same asset.
-pub(crate) fn generated_preview() -> Result<Vec<u8>, String> {
-  preview_webp()
-}
-
-/// Encodes RGB8 pixels as lossless WebP. Shared with the migration path, which
-/// has to invent a preview when a legacy tree never had one.
+/// Encodes RGB8 pixels as lossless WebP. Shared with tests that need a real
+/// preview image without hitting the filesystem.
 pub(crate) fn encode_webp(pixels: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
   let mut output = Vec::new();
   WebPEncoder::new_lossless(&mut output)
@@ -253,8 +245,17 @@ mod tests {
   }
 
   #[test]
-  fn manifest_uses_a_semver_engine_minimum() {
+  fn manifest_uses_the_engine_version_as_its_minimum() {
     assert!(valid_semver(env!("CARGO_PKG_VERSION")));
+    let parent = temp_dir("engine-min");
+    let dir = create(&parent, "probe", "Probe").expect("create");
+    let source = std::fs::read_to_string(dir.join("theme.toml")).expect("manifest");
+    assert!(source.contains("schema = 1"), "{source}");
+    assert!(
+      source.contains(&format!("min = \"{}\"", env!("CARGO_PKG_VERSION"))),
+      "{source}"
+    );
+    std::fs::remove_dir_all(&parent).expect("cleanup");
   }
 
   #[test]
@@ -273,13 +274,12 @@ mod tests {
     let dir = create(&parent, "crimson-stage", "Crimson Stage").expect("create");
     let manifest = std::fs::read_to_string(dir.join("theme.toml")).expect("read manifest");
     let value: toml::Value = toml::from_str(&manifest).expect("manifest parses");
-    let bundle = value.get("bundle").expect("bundle table");
     assert_eq!(
-      bundle.get("name").and_then(toml::Value::as_str),
+      value.get("name").and_then(toml::Value::as_str),
       Some("Crimson Stage")
     );
     assert_eq!(
-      bundle.get("id").and_then(toml::Value::as_str),
+      value.get("id").and_then(toml::Value::as_str),
       Some("crimson-stage")
     );
     std::fs::remove_dir_all(&parent).expect("cleanup");

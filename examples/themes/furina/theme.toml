@@ -4,3 +4,10 @@ name = "Opera Playbill"
 version = "1.0.0"
 description = "A velvet curtain, spotlight, droplets, and an applause meter."
 preview = "preview.webp"
+
+[engine]
+min = "0.7.0"
+
+[[author]]
+name = "dawn contributors"
+role = "layout, palette, artwork"

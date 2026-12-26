@@ -6,7 +6,7 @@ theme, takes the username and password, and hands the login back to greetd.
 [![CI](https://github.com/yourpwnguy/dawn/actions/workflows/ci.yml/badge.svg)](https://github.com/yourpwnguy/dawn/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 [![greetd](https://img.shields.io/badge/greetd-native-orange)](https://git.sr.ht/~kennylevinsen/greetd)
-[![spec](https://img.shields.io/badge/bundle%20spec-DSB--2.0-informational)](docs/bundle-spec.md)
+[![spec](https://img.shields.io/badge/bundle%20spec-DSB--1.0-informational)](docs/bundle-spec.md)
 
 | Hu Tao | Genshin | Kinich | Hu Tao Montagem |
 | --- | --- | --- | --- |
@@ -97,10 +97,10 @@ make build
 ```
 
 That runs `cargo build --release --locked`. The binary is
-`target/release/dawn`.
-
-The Makefile has no install target, on purpose. It builds and runs checks; you
-install the result with the steps below.
+`target/release/dawn`. After building, `make install` copies it to
+`/usr/local/bin/dawn`; use `PREFIX=/usr` or `DESTDIR=...` for another prefix or
+a staged package install. `make install` never invokes Cargo, so it is safe to
+run with sudo when root has a different Rust toolchain.
 
 ## Try it before you touch the login
 
@@ -124,8 +124,8 @@ To render a still frame instead of opening the window:
 make preview CONFIG=examples/themes/kinich/config.toml
 ```
 
-It writes `dawn-preview.png` at 1920x1080. Pass `CONFIG` because the Makefile
-default points at `examples/config.toml`, which this tree does not contain.
+It writes `dawn-preview.png` at 1920x1080. `CONFIG` defaults to that showcase
+theme config; point it at any other `examples/themes/<id>/config.toml`.
 
 ## Install
 
@@ -136,10 +136,17 @@ exact command to run instead.
 ### Put the binary on the path
 
 ```sh
+sudo make install
+```
+
+That installs to `/usr/local/bin/dawn`. Without make, the same step is:
+
+```sh
 sudo install -Dm755 target/release/dawn /usr/local/bin/dawn
 ```
 
-Use `/usr/bin/dawn` if your package manager owns that prefix.
+Use `/usr/bin/dawn` if your package manager owns that prefix, for example with
+`sudo make install PREFIX=/usr`.
 
 ### Write the config
 
@@ -166,16 +173,15 @@ The folder names are the theme ids: `fischl`, `furina`, `genshin`,
 `hutao-chibi`, `hutao-montagem`, and `kinich`. Install one, or all of them:
 
 ```sh
-dawn add examples/themes/kinich --migrate
-dawn add examples/themes --migrate
+dawn add examples/themes/kinich
+dawn add examples/themes
 dawn list
 ```
 
 `dawn add` checks the folder before copying it, then installs into
-`/usr/share/dawn/themes`, which is where the greeter reads from. The examples in
-this repository are revision 1, so `--migrate` upgrades the copy as it installs;
-without it you get a warning naming the migration command. Add `--force` if a
-theme with the same id is already installed.
+`/usr/share/dawn/themes`, which is where the greeter reads from. Every example
+bundle uses the DSB-1 spec and installs directly. Add `--force` if a theme with
+the same id is already installed.
 
 ### Choose the theme for the login screen
 
@@ -287,14 +293,12 @@ It also supports `elvish` and `powershell`.
 | --- | --- |
 | `dawn use ID` | Switch the theme the next login starts. |
 | `dawn init` | Write `/etc/dawn/config.toml`. Add `--force` to replace it. |
-| `dawn add PATH` | Check and install a theme folder. `--migrate` upgrades revision 1 first. |
+| `dawn add PATH` | Check and install a theme folder. |
 | `dawn remove ID` | Remove an installed theme from the system store. |
 | `dawn list` | Show installed themes and which one is active. |
 | `dawn check PATH` | Check a theme folder without installing it. |
 | `dawn new NAME` | Create a theme folder to start from. `--id` sets the id. |
 | `dawn dev PATH` | Open a theme in a window that reloads when you save. |
-| `dawn rituals status` | Show the streak, drops, and achievements. |
-| `dawn rituals reset` | Remove the ritual state file. |
 | `dawn completions SHELL` | Print shell completions. |
 | `dawn --theme ID` | Use an installed theme for this run. |
 | `dawn --dry-run` | Open the login screen and simulate authentication. |
@@ -311,7 +315,7 @@ A theme folder contains:
 
 ```text
 name/
-  theme.toml      name, id, version, authors, minimum engine version
+  theme.toml      DSB-1 schema 1 manifest: id, name, version, description, engine min, authors
   config.toml     the settings for this theme
   preview.webp    preview image, at most 1600x1080 and 2 MiB
   assets/         images and media used by the config
@@ -354,8 +358,8 @@ ranks ALSA hints toward an analog output. A theme describes its sound design;
 the machine can still mute it with `enabled = false` or `DAWN_AUDIO=0`. Run
 `dawn audio devices` and `dawn audio test --device NAME` if `auto` picks the
 wrong card on your machine. Video wallpapers can also use their own audio track
-with `[background] audio = true`. Formats, limits, the event list, and the
-opt-in rituals layer are in [docs/audio.md](docs/audio.md).
+with `[background] audio = true`. Formats, limits, and the event list are in
+[docs/audio.md](docs/audio.md).
 
 ## Configuration
 
@@ -401,7 +405,7 @@ before reporting a credential issue.
 
 - [docs/installation.md](docs/installation.md): package lists, greetd and cage setup, X11, upgrade, uninstall.
 - [docs/config.md](docs/config.md): every configuration key.
-- [docs/audio.md](docs/audio.md): sound design, event list, and rituals.
+- [docs/audio.md](docs/audio.md): sound design and event list.
 - [docs/bundle-spec.md](docs/bundle-spec.md): the theme folder format.
 - [docs/dev.md](docs/dev.md): the hot-reload theme window.
 - [docs/architecture.md](docs/architecture.md): modules, authentication flow, rendering.

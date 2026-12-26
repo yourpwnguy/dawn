@@ -4,3 +4,10 @@ name = "Midnight Decree"
 version = "1.0.0"
 description = "A royal banner, raven crest, crescent moon, and staggered stars."
 preview = "preview.webp"
+
+[engine]
+min = "0.7.0"
+
+[[author]]
+name = "dawn contributors"
+role = "layout, palette, artwork"

@@ -85,8 +85,6 @@ impl<'a> Validator<'a> {
         ),
       }
     }
-    let rituals = self.rituals(&raw.rituals);
-
     let layout = self.layout(&raw, &defaults, base);
     let clock = self.clock(&raw, &defaults);
     let media = self.media(&raw, &defaults);
@@ -112,7 +110,6 @@ impl<'a> Validator<'a> {
       power,
       gpu,
       audio,
-      rituals,
       layout,
       sessions,
       plugins,

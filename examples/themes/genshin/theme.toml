@@ -4,3 +4,10 @@ name = "Traveller's Dawn"
 version = "1.0.0"
 description = "A card-free hero login with a hydro sigil and an open gold frame."
 preview = "preview.webp"
+
+[engine]
+min = "0.7.0"
+
+[[author]]
+name = "dawn contributors"
+role = "layout, palette, artwork"
