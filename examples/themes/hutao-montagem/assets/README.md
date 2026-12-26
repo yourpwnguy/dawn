@@ -1,8 +1,8 @@
 # AFTER DARK: STAGE CALL - ENCORE assets
 
 A small stage kit for the encore login: a printed wing, a ticket stub, a strip
-of tape, and three generated sound cues. The character and the montage live in
-`wallpaper.mp4`; this folder only supplies the paper and the hits around it.
+of tape, and three generated sound cues. The character and the montage live in `assets/wallpaper.mp4`; the rest of this
+folder supplies the paper and the hits around it.
 
 Every SVG here was drawn from scratch for this bundle. There is no official
 artwork, logo, screenshot, or traced material in this folder. The palette is

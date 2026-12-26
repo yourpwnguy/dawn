@@ -64,7 +64,7 @@ rsvg-convert -w 40 -o cursorbar.png cursorbar.svg
 
 ## Wallpaper
 
-`wallpaper.mp4` and `preview.webp` are example media for this bundle. They are
+`assets/wallpaper.mp4` and `preview.webp` are example media for this bundle. They are
 not covered by the project licence; check their provenance before
 redistributing them. Playing the video needs ffmpeg on `PATH`.
 

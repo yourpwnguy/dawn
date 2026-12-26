@@ -260,16 +260,15 @@ for single-user machines and can be turned off on shared ones.
 
 ## Theme store
 
-`theme` owns the bundle format and the on-disk stores. A DSB-2 bundle is a
+`theme` owns the bundle format and the on-disk stores. A DSB-1 bundle is a
 directory with `theme.toml`, a complete `config.toml`, `preview.webp`, and an
 `assets/` root. `theme::spec` is the single validator behind both `dawn check`
 and `dawn add`; it enforces the numbered rules in `docs/bundle-spec.md`,
-including asset references confined to `assets/`, full config validation, a
-known manifest revision, and at least one author. `dawn add` validates before
-copying, copies into a staging directory, validates the staged tree again, and
-only then renames it into place, with the previous bundle moved aside for a
-rollback if the rename fails. Revision 1 trees still install with one warning;
-`dawn add --migrate` upgrades them through a validated sibling copy.
+including asset references confined to `assets/`, full config validation,
+schema 1, and at least one author. `dawn add` validates before copying,
+copies into a staging directory, validates the staged tree again, and only
+then renames it into place, with the previous bundle moved aside for a rollback
+if the rename fails.
 
 Lookup checks `/usr/share/dawn/themes`, then any `DAWN_THEME_DIRS` entries, and
 only then the deprecated user store. System stores always win, and a user-store

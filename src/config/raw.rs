@@ -49,8 +49,6 @@ pub struct RawConfig {
   #[serde(default)]
   pub audio: RawAudio,
   #[serde(default)]
-  pub rituals: RawRituals,
-  #[serde(default)]
   pub layout: RawLayout,
   #[serde(default)]
   pub sessions: RawSessions,

@@ -65,13 +65,13 @@ pub struct Source {
   /// Shown in the title and the HUD: a bundle id or a config path.
   pub label: String,
   pub config_path: Option<PathBuf>,
-  /// A bundle directory, when the source is a DSB tree.
+  /// A bundle directory, when the source is a DSB-1 tree.
   pub bundle: Option<PathBuf>,
   pub watch: Option<WatchSpec>,
 }
 
 impl Source {
-  /// A DSB bundle directory. The caller has already validated it.
+  /// A DSB-1 bundle directory. The caller has already validated it.
   #[must_use]
   pub fn bundle(dir: &Path, label: String) -> Self {
     Self {
@@ -595,18 +595,12 @@ fn resolve(command: &DevCommand) -> Result<(Source, LoadedConfig)> {
   if let Some(path) = command.path.as_deref() {
     if path.is_dir() {
       let check = theme::check_tree(path);
-      let revision = check
-        .revision
-        .map_or_else(|| "unknown".to_string(), |revision| revision.to_string());
-      println!("bundle: {} revision {revision}", path.display());
-      for warning in &check.warnings {
-        println!("warning: {warning}");
-      }
+      println!("bundle: {}", path.display());
       for issue in &check.issues {
         println!("{issue}");
       }
       if !check.ok() {
-        anyhow::bail!("bundle {} is not a valid DSB-2 tree", path.display());
+        anyhow::bail!("bundle {} is not a valid DSB-1 bundle", path.display());
       }
       let label = path
         .file_name()

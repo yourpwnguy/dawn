@@ -1,52 +1,39 @@
-//! Theme bundle manifests.
+//! Theme bundle manifests for the DSB-1 bundle spec.
 //!
 //! A bundle is a directory, not an archive. Keeping it a directory means
 //! `dawn add` can validate it, users can inspect it, and the greeter can read
 //! assets straight from the installed location without unpacking anything at
 //! boot. The manifest is the small, strict part.
 //!
-//! Two manifest generations are read:
-//!
-//! * DSB-2 (current), documented in `docs/bundle-spec.md`:
+//! There is one manifest shape, documented in `docs/bundle-spec.md`:
 //!
 //! ```toml
-//! [spec]
-//! revision = 2
-//!
-//! [bundle]
+//! schema = 1
 //! id = "midnight"
 //! name = "Midnight"
 //! version = "1.0.0"
 //! description = "A short one-line description."
 //! preview = "preview.webp"
 //!
-//! [bundle.engine]
-//! min = "0.5.0"
+//! [engine]
+//! min = "0.7.0"
 //!
 //! [[author]]
 //! name = "Ada Grey"
-//! role = "layout"
+//! role = "layout, palette"
 //! ```
 //!
-//! * DSB-1 (legacy), either with `[spec] revision = 1` and a `[bundle]` table,
-//!   or with the older flat `schema = 1` keys. The six example bundles still
-//!   use the flat form, and `dawn add` keeps accepting them until the admin
-//!   runs the migration.
-//!
-//! A missing `[spec]` counts as revision 1 on purpose: a directory written
-//! before the manifest carried a revision must keep working, not vanish from
-//! the store. The spec validator is the only place that decides whether a
-//! particular revision's required fields are present.
+//! Unknown keys are rejected so a typo does not silently become a field nobody
+//! reads. Filesystem checks (config.toml, preview, assets) live in [`super::spec`],
+//! which is the one validator behind both `dawn check` and `dawn add`.
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-/// Highest spec revision this engine implements.
-pub const CURRENT_REVISION: u32 = 2;
+/// The only bundle schema this engine understands.
+pub const SCHEMA_VERSION: u32 = 1;
 
-/// Legacy flat manifests declare this schema. They are revision 1.
-const LEGACY_SCHEMA: u32 = 1;
 const MAX_ID: usize = 64;
 const MAX_NAME: usize = 128;
 const MAX_VERSION: usize = 64;
@@ -57,16 +44,13 @@ const MAX_CREDITS: usize = 64;
 /// Parsed and validated `theme.toml`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
-  /// DSB revision this bundle was written against.
-  pub revision: u32,
   pub id: String,
   pub name: String,
-  pub version: Option<String>,
-  pub description: Option<String>,
-  pub preview: Option<String>,
-  /// `[bundle.engine].min` (or the legacy top-level `[engine].min`).
-  pub engine_min: Option<String>,
-  /// Authors in display order. At least one is required by DSB-2 rule 7.
+  pub version: String,
+  pub description: String,
+  /// `[engine].min`, the minimum dawn version this bundle needs.
+  pub engine_min: String,
+  /// Authors in display order. At least one is required by rule 7.
   pub authors: Vec<Author>,
   pub credits: Vec<Credit>,
 }
@@ -75,12 +59,13 @@ pub struct Manifest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Author {
   pub name: String,
-  /// What this person did. Required by DSB-2 so credit is meaningful.
+  /// What this person did. Required so credit is meaningful.
   pub role: String,
   pub contact: Option<String>,
 }
 
-/// One optional `[[credit]]` entry. DSB-2 deliberately has no license fields.
+/// One optional `[[credit]]` entry. The format deliberately has no license
+/// fields; licensing stays outside the bundle format.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credit {
   pub name: String,
@@ -89,32 +74,16 @@ pub struct Credit {
   pub via: Option<String>,
 }
 
-/// The raw manifest. Unknown keys are rejected so a typo does not silently
-/// become a field nobody reads. Every field is optional here because the
-/// revision decides which ones are required; that decision belongs to
-/// [`validate`], not to serde.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawManifest {
-  #[serde(default)]
-  schema: Option<u32>,
-  #[serde(default)]
-  spec: Option<RawSpec>,
-  #[serde(default)]
-  bundle: Option<RawBundle>,
-  /// DSB-1 documented a top-level `[engine]`; DSB-2 nests it under the bundle.
-  #[serde(default)]
-  engine: Option<RawEngine>,
-  #[serde(default)]
-  id: Option<String>,
-  #[serde(default)]
-  name: Option<String>,
-  #[serde(default)]
-  version: Option<String>,
-  #[serde(default)]
-  description: Option<String>,
-  #[serde(default)]
-  preview: Option<String>,
+  schema: u32,
+  id: String,
+  name: String,
+  version: String,
+  description: String,
+  preview: String,
+  engine: RawEngine,
   #[serde(default)]
   author: Vec<RawAuthor>,
   #[serde(default)]
@@ -123,43 +92,14 @@ struct RawManifest {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RawSpec {
-  #[serde(default)]
-  revision: Option<u32>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawBundle {
-  #[serde(default)]
-  id: Option<String>,
-  #[serde(default)]
-  name: Option<String>,
-  #[serde(default)]
-  version: Option<String>,
-  #[serde(default)]
-  description: Option<String>,
-  #[serde(default)]
-  preview: Option<String>,
-  #[serde(default)]
-  engine: Option<RawEngine>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct RawEngine {
-  #[serde(default)]
-  min: Option<String>,
-  /// Accepted for DSB-1 compatibility. The engine does not read prose notes.
-  #[serde(default, rename = "notes")]
-  _notes: Option<String>,
+  min: String,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawAuthor {
   name: String,
-  #[serde(default)]
   role: String,
   #[serde(default)]
   contact: Option<String>,
@@ -177,10 +117,6 @@ struct RawCredit {
 
 impl Manifest {
   /// Reads and validates `<dir>/theme.toml`.
-  ///
-  /// Filesystem checks (config.toml and the preview file) are deliberately not
-  /// done here. The spec validator owns those so a missing file is reported as
-  /// its own rule instead of hiding behind a manifest parse error.
   pub fn load(dir: &Path) -> Result<Self, String> {
     let path = dir.join("theme.toml");
     let source = read_text(&path)?;
@@ -190,146 +126,53 @@ impl Manifest {
   }
 
   fn validate(raw: RawManifest, path: &Path) -> Result<Self, String> {
-    let revision = match &raw.spec {
-      Some(spec) => spec.revision.unwrap_or(LEGACY_SCHEMA),
-      None => raw.schema.unwrap_or(LEGACY_SCHEMA),
-    };
-    if revision != 1 && revision != CURRENT_REVISION {
+    if raw.schema != SCHEMA_VERSION {
       return Err(format!(
-        "{}: unsupported spec revision {revision} (this engine knows 1 and {CURRENT_REVISION})",
-        path.display()
-      ));
-    }
-    if revision == CURRENT_REVISION && raw.schema.is_some() {
-      return Err(format!(
-        "{}: revision {CURRENT_REVISION} manifests must not use the legacy schema key",
-        path.display()
-      ));
-    }
-    if let Some(schema) = raw.schema
-      && schema != LEGACY_SCHEMA
-    {
-      return Err(format!(
-        "{}: unsupported legacy schema {schema} (expected {LEGACY_SCHEMA})",
-        path.display()
-      ));
-    }
-
-    let bundle = raw.bundle.as_ref();
-    // Revision 1 accepts both the old flat keys and the documented DSB-1
-    // `[bundle]` table. Revision 2 only accepts the table form.
-    if revision == CURRENT_REVISION {
-      if bundle.is_none() {
-        return Err(format!(
-          "{}: revision {CURRENT_REVISION} requires a [bundle] table",
-          path.display()
-        ));
-      }
-      if raw.id.is_some()
-        || raw.name.is_some()
-        || raw.version.is_some()
-        || raw.description.is_some()
-        || raw.preview.is_some()
-      {
-        return Err(format!(
-          "{}: revision {CURRENT_REVISION} requires bundle fields under [bundle], not at the top level",
-          path.display()
-        ));
-      }
-    }
-
-    let id = bundle
-      .and_then(|bundle| bundle.id.clone())
-      .or(raw.id)
-      .ok_or_else(|| format!("{}: bundle id is missing", path.display()))?;
-    let name = bundle
-      .and_then(|bundle| bundle.name.clone())
-      .or(raw.name)
-      .ok_or_else(|| format!("{}: bundle name is missing", path.display()))?;
-    let version = bundle
-      .and_then(|bundle| bundle.version.clone())
-      .or(raw.version);
-    let description = bundle
-      .and_then(|bundle| bundle.description.clone())
-      .or(raw.description);
-    let preview = bundle
-      .and_then(|bundle| bundle.preview.clone())
-      .or(raw.preview);
-    let engine_min = bundle
-      .and_then(|bundle| bundle.engine.as_ref())
-      .or(raw.engine.as_ref())
-      .and_then(|engine| engine.min.clone());
-
-    if revision == CURRENT_REVISION {
-      if !valid_spec_id(&id) {
-        return Err(format!(
-          "{}: bundle id {:?} must match [a-z0-9][a-z0-9_-]* and be 1-{MAX_ID} characters",
-          path.display(),
-          id
-        ));
-      }
-      if !valid_semver(&version.clone().unwrap_or_default()) {
-        return Err(format!(
-          "{}: bundle version must be semantic versioning, for example 1.0.0",
-          path.display()
-        ));
-      }
-      if description
-        .as_deref()
-        .is_none_or(|text| text.trim().is_empty())
-      {
-        return Err(format!(
-          "{}: bundle description is required by DSB-{CURRENT_REVISION}",
-          path.display()
-        ));
-      }
-      let min = engine_min.as_deref().unwrap_or_default();
-      if !valid_semver(min) {
-        return Err(format!(
-          "{}: [bundle.engine] min must be semantic versioning, for example 0.5.0",
-          path.display()
-        ));
-      }
-    } else if !valid_id(&id) {
-      return Err(format!(
-        "{}: id {:?} must be 1-{MAX_ID} characters of lowercase letters, digits, '.', '_', or '-'",
+        "{}: unsupported bundle schema {} (this engine implements schema {SCHEMA_VERSION})",
         path.display(),
-        id
+        raw.schema
       ));
     }
-
-    if name.trim().is_empty() || name.chars().count() > MAX_NAME {
+    if !valid_spec_id(&raw.id) {
       return Err(format!(
-        "{}: name must be 1-{MAX_NAME} characters",
+        "{}: bundle id {:?} must match [a-z0-9][a-z0-9_-]* and be 1-{MAX_ID} characters",
+        path.display(),
+        raw.id
+      ));
+    }
+    if raw.name.trim().is_empty() || raw.name.chars().count() > MAX_NAME {
+      return Err(format!(
+        "{}: bundle name must be 1-{MAX_NAME} characters",
         path.display()
       ));
     }
-    if let Some(version) = &version
-      && (version.is_empty() || version.chars().count() > MAX_VERSION)
+    if raw.version.is_empty()
+      || raw.version.chars().count() > MAX_VERSION
+      || !valid_semver(&raw.version)
     {
       return Err(format!(
-        "{}: version must be 1-{MAX_VERSION} characters when present",
+        "{}: bundle version must be semantic versioning, for example 1.0.0",
         path.display()
       ));
     }
-    if let Some(description) = &description
-      && description.chars().count() > MAX_DESCRIPTION
-    {
+    if raw.description.trim().is_empty() || raw.description.chars().count() > MAX_DESCRIPTION {
       return Err(format!(
-        "{}: description must be at most {MAX_DESCRIPTION} characters",
+        "{}: bundle description must be 1-{MAX_DESCRIPTION} characters",
         path.display()
       ));
     }
-    if let Some(preview) = &preview {
-      validate_relative_asset(preview)
-        .map_err(|message| format!("{}: preview {message}", path.display()))?;
-      if !has_image_extension(Path::new(preview)) {
-        return Err(format!(
-          "{}: preview {:?} must be PNG, JPEG, or WebP",
-          path.display(),
-          preview
-        ));
-      }
+    if raw.preview != super::spec::PREVIEW_FILE {
+      return Err(format!(
+        "{}: preview must be {:?}",
+        path.display(),
+        super::spec::PREVIEW_FILE
+      ));
+    }
+    if !valid_semver(&raw.engine.min) {
+      return Err(format!(
+        "{}: [engine].min must be semantic versioning, for example 0.7.0",
+        path.display()
+      ));
     }
     if raw.author.len() > MAX_AUTHORS {
       return Err(format!(
@@ -361,13 +204,11 @@ impl Manifest {
     }
 
     Ok(Self {
-      revision,
-      id,
-      name,
-      version,
-      description,
-      preview,
-      engine_min,
+      id: raw.id,
+      name: raw.name,
+      version: raw.version,
+      description: raw.description,
+      engine_min: raw.engine.min,
       authors: raw
         .author
         .into_iter()
@@ -389,27 +230,16 @@ impl Manifest {
     })
   }
 
-  /// Absolute path to the optional preview image.
+  /// Absolute path to the required preview image.
   #[must_use]
-  pub fn preview_path(&self, dir: &Path) -> Option<PathBuf> {
-    self.preview.as_ref().map(|preview| dir.join(preview))
+  pub fn preview_path(&self, dir: &Path) -> PathBuf {
+    dir.join(super::spec::PREVIEW_FILE)
   }
 }
 
-/// Theme ids become directory names, so keep the alphabet deliberately narrow.
-/// This is the legacy alphabet; DSB-2 uses `valid_spec_id`.
-#[must_use]
-pub fn valid_id(id: &str) -> bool {
-  if id.is_empty() || id.len() > MAX_ID || id.starts_with('.') {
-    return false;
-  }
-  id.bytes().all(|byte| {
-    byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
-  })
-}
-
-/// DSB-2 id alphabet: `[a-z0-9][a-z0-9_-]*`. No dots, and the first character
-/// must be alphanumeric so an id can never look like a hidden directory.
+/// Bundle ids become directory names, so keep the alphabet deliberately narrow:
+/// `[a-z0-9][a-z0-9_-]*`. No dots, and the first character must be
+/// alphanumeric so an id can never look like a hidden directory.
 #[must_use]
 pub fn valid_spec_id(id: &str) -> bool {
   let mut bytes = id.bytes();
@@ -424,16 +254,16 @@ pub fn valid_spec_id(id: &str) -> bool {
 }
 
 /// A small semver check. We do not need ordering for anything except the
-/// engine minimum, so this accepts the shape and keeps the pre-release and
-/// build suffixes verbatim instead of pretending to be a full semver library.
+/// engine minimum, so this accepts the shape and keeps pre-release and build
+/// suffixes verbatim instead of pretending to be a full semver library.
 #[must_use]
 pub fn valid_semver(value: &str) -> bool {
   parse_semver(value).is_some()
 }
 
 /// Parses `major.minor.patch` and ignores any `-pre` or `+build` suffix. This
-/// is enough for the one comparison DSB-2 needs: does the running engine meet
-/// `[bundle.engine].min`?
+/// is enough for the one comparison the bundle spec needs: does the running
+/// engine meet `[engine].min`?
 #[must_use]
 pub fn parse_semver(value: &str) -> Option<(u64, u64, u64)> {
   let core = value.split(['-', '+']).next()?;
@@ -468,18 +298,6 @@ pub fn validate_relative_asset(value: &str) -> Result<(), String> {
     }
   }
   Ok(())
-}
-
-fn has_image_extension(path: &Path) -> bool {
-  path
-    .extension()
-    .and_then(|extension| extension.to_str())
-    .is_some_and(|extension| {
-      matches!(
-        extension.to_ascii_lowercase().as_str(),
-        "png" | "jpg" | "jpeg" | "webp"
-      )
-    })
 }
 
 fn read_text(path: &Path) -> Result<String, String> {

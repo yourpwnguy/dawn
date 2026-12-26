@@ -23,7 +23,7 @@ fullscreen = true
 
 [background]
 kind = "video"
-image = "wallpaper.mp4"
+image = "assets/wallpaper.mp4"
 fit = "cover"
 # The clip is a 1080p59.94 source. Follow its own clock so the stage lighting
 # moves at the rate the edit was cut at. A slower machine can still cap this.

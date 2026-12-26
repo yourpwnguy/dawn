@@ -102,14 +102,10 @@ fn add_one(root: &Path, origin: Origin, bundle: &Path, force: bool) -> Result<Ad
   let check = spec::check_tree(bundle);
   if !check.ok() {
     return Err(format!(
-      "{}: bundle does not satisfy DSB-{}\n{}",
+      "{}: bundle does not satisfy the DSB-1 bundle spec\n{}",
       bundle.display(),
-      check.revision.unwrap_or(1),
       check.report()
     ));
-  }
-  for warning in &check.warnings {
-    eprintln!("warning: {warning}");
   }
   let manifest = check
     .manifest
@@ -149,7 +145,7 @@ fn add_one(root: &Path, origin: Origin, bundle: &Path, force: bool) -> Result<Ad
     })?;
   set_dir_mode(staging.path())?;
   // The tree itself carries the id so the staged copy is validated exactly as
-  // it will appear in the store. DSB-2 rule 1 compares the directory name with
+  // it will appear in the store. Rule 1 compares the directory name with
   // bundle.id, and a temp-named root would fail that check for every bundle.
   let staged = staging.path().join(&manifest.id);
   fs::create_dir(&staged)
@@ -215,9 +211,8 @@ fn validate_staged(staging: &Path, expected: &Manifest) -> Result<(), String> {
   let check = spec::check_tree(staging);
   if !check.ok() {
     return Err(format!(
-      "{}: staged bundle does not satisfy DSB-{}\n{}",
+      "{}: staged bundle does not satisfy the DSB-1 bundle spec\n{}",
       staging.display(),
-      check.revision.unwrap_or(1),
       check.report()
     ));
   }
@@ -342,7 +337,11 @@ mod tests {
     std::fs::create_dir_all(dir.join("assets")).expect("create bundle");
     std::fs::write(
       dir.join("theme.toml"),
-      format!("schema = 1\nid = \"{id}\"\nname = \"Test\"\n"),
+      format!(
+        "schema = 1\nid = \"{id}\"\nname = \"Test\"\nversion = \"1.0.0\"\n\
+         description = \"A test bundle.\"\npreview = \"preview.webp\"\n\n\
+         [engine]\nmin = \"0.1.0\"\n\n[[author]]\nname = \"Test\"\nrole = \"test\"\n"
+      ),
     )
     .expect("manifest");
     std::fs::write(
@@ -350,6 +349,9 @@ mod tests {
       "[theme]\npreset = \"glass-dark\"\n\n[layout]\nsave = false\n",
     )
     .expect("config");
+    let pixels = vec![0u8; 16 * 16 * 3];
+    let preview = crate::theme::scaffold::encode_webp(&pixels, 16, 16).expect("encode preview");
+    std::fs::write(dir.join("preview.webp"), preview).expect("preview");
     dir
   }
 

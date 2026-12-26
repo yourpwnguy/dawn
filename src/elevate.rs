@@ -85,7 +85,6 @@ fn writable_target(command: &Command) -> Option<PathBuf> {
       Some(crate::theme::system_root())
     }
     Command::Theme(_)
-    | Command::Rituals(_)
     | Command::Audio(_)
     | Command::Dev(_)
     | Command::Completions(_)
@@ -169,7 +168,6 @@ mod tests {
         paths: vec!["one".into()],
         force: false,
         system: true,
-        migrate: false,
       })),
       Some(crate::theme::system_root())
     );
@@ -185,7 +183,6 @@ mod tests {
         paths: vec!["one".into()],
         force: false,
         system: false,
-        migrate: false,
       })),
       None
     );

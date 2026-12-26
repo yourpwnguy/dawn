@@ -32,26 +32,58 @@ pub struct AlsaSink {
 }
 
 impl AlsaSink {
-  /// Opens the configured device, or the best usable ALSA output for `auto`.
+  /// Opens the configured device exactly. `dawn audio test` uses this, so a
+  /// diagnostic never silently reports success on a different card.
   pub fn open(device: &str) -> Result<Self, String> {
+    Self::open_device(device, false)
+  }
+
+  /// Opens the configured device for theme playback, or the best usable ALSA
+  /// output for `auto`. If an explicit device is unavailable, try the auto
+  /// chain before giving up. That is what lets `dawn --dry-run` inside a
+  /// desktop session fall back from a pinned raw analog card held by PipeWire
+  /// to the `default` sound-server plugin.
+  pub fn open_playback(device: &str) -> Result<Self, String> {
+    Self::open_device(device, true)
+  }
+
+  fn open_device(device: &str, allow_fallback: bool) -> Result<Self, String> {
     // alsa-lib writes some probe failures straight to stderr. Keep that noise
     // out of the journal and surface our own error string instead.
     let _quiet = alsa::Output::local_error_handler().ok();
     let explicit = !(device.eq_ignore_ascii_case("auto") || device.is_empty());
+    let mut configured_error = None;
     if explicit {
-      return open_named(device);
+      match open_named(device) {
+        Ok(sink) => return Ok(sink),
+        Err(error) if !allow_fallback => return Err(error),
+        Err(error) => configured_error = Some(error),
+      }
     }
     let mut last = String::new();
     for name in auto_candidates() {
+      if explicit && name.eq_ignore_ascii_case(device) {
+        continue;
+      }
       match open_named(&name) {
         Ok(sink) => {
-          tracing::debug!("audio: auto selected ALSA device {}", sink.name());
+          if let Some(error) = &configured_error {
+            tracing::debug!(
+              "audio: configured device {error}; falling back to {}",
+              sink.name()
+            );
+          } else {
+            tracing::debug!("audio: auto selected ALSA device {}", sink.name());
+          }
           return Ok(sink);
         }
         Err(error) => last = error,
       }
     }
-    Err(format!("no usable ALSA device: {last}"))
+    Err(match configured_error {
+      Some(error) => error,
+      None => format!("no usable ALSA device: {last}"),
+    })
   }
 }
 

@@ -1,6 +1,6 @@
 //! Theme bundles and the on-disk theme store.
 //!
-//! A DSB-2 bundle is a directory with `theme.toml`, a complete `config.toml`,
+//! A DSB-1 bundle is a directory with `theme.toml`, a complete `config.toml`,
 //! `preview.webp`, and an `assets/` root. `spec` is the single validator behind
 //! both `dawn check` and `dawn add`; the normative text is
 //! `docs/bundle-spec.md`. `dawn add` copies a validated bundle into a store,
@@ -25,7 +25,6 @@
 pub mod cli;
 mod install;
 mod manifest;
-mod migrate;
 mod scaffold;
 pub mod select;
 mod spec;
@@ -37,7 +36,7 @@ use std::path::{Path, PathBuf};
 
 pub use install::AddedTheme;
 use manifest::Manifest;
-pub use manifest::valid_id;
+pub use manifest::valid_spec_id;
 pub use spec::{RuleIssue, TreeCheck};
 
 /// Where a theme came from.
@@ -61,9 +60,9 @@ impl fmt::Display for Origin {
 pub struct ThemeEntry {
   pub id: String,
   pub name: String,
-  pub version: Option<String>,
-  pub description: Option<String>,
-  pub preview: Option<PathBuf>,
+  pub version: String,
+  pub description: String,
+  pub preview: PathBuf,
   pub path: PathBuf,
   pub origin: Origin,
 }
@@ -124,7 +123,7 @@ pub fn find(id: &str) -> Option<PathBuf> {
 /// Looks up an id in an explicit root list. Kept separate so tests never have
 /// to mutate process-wide environment variables.
 pub(crate) fn find_in(roots: &[(PathBuf, Origin)], id: &str) -> Option<(PathBuf, ThemeEntry)> {
-  if !valid_id(id) {
+  if !valid_spec_id(id) {
     return None;
   }
   for (root, origin) in roots {
@@ -267,55 +266,13 @@ pub fn add(paths: &[PathBuf], force: bool, system: bool) -> Result<Vec<AddedThem
   add_at(&root, origin, paths, force, system)
 }
 
-/// Installs bundles, optionally upgrading revision 1 trees on the way.
-///
-/// With `migrate`, each bundle is copied to a sibling staging tree, upgraded,
-/// and checked before anything is installed. `force` has its usual store
-/// meaning and additionally rewrites the source tree; without it the user's
-/// original directory is left byte for byte intact.
-pub fn add_with_migration(
-  paths: &[PathBuf],
-  force: bool,
-  system: bool,
-  migrate: bool,
-) -> Result<Vec<AddedTheme>, String> {
-  if !migrate {
-    return add(paths, force, system);
-  }
-  let (root, origin) = store_for_add(system, user_root())?;
-  let mut upgrades = Vec::new();
-  for path in paths {
-    for bundle in install::discover(path)? {
-      let upgrade = migrate::upgrade(&bundle, force)?;
-      for (from, to) in &upgrade.moved {
-        println!("moved {from} -> {to}");
-      }
-      if upgrade.generated_preview {
-        println!("generated {}", spec::PREVIEW_FILE);
-      }
-      if upgrade.replaced_source {
-        println!("rewrote {} as revision 2", bundle.display());
-      }
-      upgrades.push(upgrade);
-    }
-  }
-  if upgrades.is_empty() {
-    return Err("no theme bundles found".to_string());
-  }
-  let trees: Vec<PathBuf> = upgrades
-    .iter()
-    .map(|upgrade| upgrade.tree.clone())
-    .collect();
-  add_at_hinted(&root, origin, &trees, paths, force, system)
-}
-
 /// Validates an uninstalled tree exactly the way `dawn add` does.
 #[must_use]
 pub fn check_tree(path: &Path) -> TreeCheck {
   spec::check_tree(path)
 }
 
-/// Creates a minimal DSB-2 bundle with `dawn new`.
+/// Creates a minimal DSB-1 bundle with `dawn new`.
 pub fn new_bundle(parent: &Path, id: &str, name: &str) -> Result<PathBuf, String> {
   scaffold::create(parent, id, name)
 }
@@ -336,27 +293,11 @@ pub(crate) fn add_at(
   force: bool,
   system: bool,
 ) -> Result<Vec<AddedTheme>, String> {
-  add_at_hinted(root, origin, paths, paths, force, system)
-}
-
-/// Same as [`add_at`], but the sudo rerun line quotes `hint_paths`.
-///
-/// Migration installs from a temporary staging tree. Telling an admin to rerun
-/// `sudo dawn add /tmp/.dawn-migrate-...` would be useless, so the hint keeps
-/// pointing at the source paths they typed.
-fn add_at_hinted(
-  root: &Path,
-  origin: Origin,
-  paths: &[PathBuf],
-  hint_paths: &[PathBuf],
-  force: bool,
-  system: bool,
-) -> Result<Vec<AddedTheme>, String> {
   install::add(root, origin, paths, force).map_err(|error| {
     if system && is_permission_denied(&error) {
       format!(
         "{error}\nrerun with sudo: sudo dawn add {} --force",
-        quote_paths(hint_paths)
+        quote_paths(paths)
       )
     } else if system && !root.exists() {
       format!(
@@ -372,7 +313,7 @@ fn add_at_hinted(
 /// Removes a theme from the system store by default, or the user store with
 /// `system == false` (the CLI's `--user`).
 pub fn remove(id: &str, system: bool) -> Result<PathBuf, String> {
-  if !valid_id(id) {
+  if !valid_spec_id(id) {
     return Err(format!("invalid theme id: {id:?}"));
   }
   let root = if system {

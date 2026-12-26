@@ -1039,7 +1039,7 @@ is present.
 
 ### A theme from zero
 
-A theme bundle is an immutable directory with a DSB-2 manifest, a complete `config.toml`, a `preview.webp`, and an `assets/` root. The config below is the palette core of a bundle. The manifest rules, directory layout, and store resolution are in [the bundle specification](bundle-spec.md).
+A theme bundle is an immutable directory with a DSB-1 manifest, a complete `config.toml`, a `preview.webp`, and an `assets/` root. The config below is the palette core of a bundle. The manifest rules, directory layout, and store resolution are in [the bundle specification](bundle-spec.md).
 
 ```toml
 [background]
@@ -1394,46 +1394,12 @@ stop_on_login = true
 `DAWN_AUDIO=0` mutes for one process and `DAWN_AUDIO=1` enables for one process.
 See [audio.md](audio.md) for the ambient table and the event names.
 
-## `[rituals]`
-
-Opt-in streaks, milestones, rarity drops, and achievements. They are cosmetic,
-per machine, and never touch authentication.
-
-```toml
-[rituals]
-enabled = true
-achievements = false
-state_path = "/var/lib/dawn/rituals.toml"
-seed = "date"
-```
-
-| Key | Type and range | Default | What it does |
-| --- | --- | --- | --- |
-| `enabled` | bool | `false` | Turns the rituals engine on. |
-| `achievements` | bool | `false` | Award the achievement list. Off keeps the streak and drops only. |
-| `drops` | bool | `true` | Pick one rarity drop per local date. |
-| `seed` | `date` or `boot` | `"date"` | A date seed gives one drop per day; a boot seed rolls every boot. |
-| `state_path` | path | unset | Defaults to `$XDG_STATE_HOME/dawn/rituals.toml` or `$HOME/.local/state/dawn/rituals.toml`. |
-| `weights.common` | integer 0 to 100 | `70` | Drop weight for common. |
-| `weights.rare` | integer 0 to 100 | `25` | Drop weight for rare. |
-| `weights.saga` | integer 0 to 100 | `5` | Drop weight for saga. |
-
-`dawn rituals status` prints the current state and `dawn rituals reset` removes
-it. See [audio.md](audio.md) for the achievement list and the boot behaviour.
-
 ## Full examples
 
 - `dawn init` writes the built-in default config, commented, to `/etc/dawn/config.toml`.
-- [../examples/showcase-aurora.toml](../examples/showcase-aurora.toml): a cool-toned showcase with a custom wallpaper.
-- [../examples/showcase-ember.toml](../examples/showcase-ember.toml): the warm counterpart, same layout with a plum and coral palette.
-- [../examples/showcase-gif.toml](../examples/showcase-gif.toml): the same layout with an animated GIF wallpaper.
-- [../examples/showcase-video.toml](../examples/showcase-video.toml): the same layout with an MP4 live wallpaper. Requires `ffmpeg`.
 - [../examples/themes/hutao-chibi](../examples/themes/hutao-chibi): a cardless terminal layout with line fields, ambient decor, and a video wallpaper.
 - [../examples/themes/fischl](../examples/themes/fischl): a banner-led royal layout with a crest, crescent moon, and staggered stars.
 - [../examples/themes/genshin](../examples/themes/genshin): a card-free hero layout with a hydro sigil and an open gold frame.
 - [../examples/themes/furina](../examples/themes/furina): an opera playbill layout with a curtain, spotlight, droplets, and an applause meter.
 - [../examples/themes/kinich](../examples/themes/kinich): an 8-bit tactical HUD with pixel brackets, drifting leaves, and a status bar.
 - [../examples/themes/hutao-montagem](../examples/themes/hutao-montagem): the AFTER DARK stage-call poster: no card, an inline poster headline, hairline credential rules, a support-act marquee, and a butterfly success burst.
-- [../examples/wallpapers](../examples/wallpapers): the showcase wallpapers, with editable SVG sources next to the rendered WebP files.
-- [../examples/snippets/glass-light.toml](../examples/snippets/glass-light.toml): a light theme block to merge into a config.
-- [../examples/plugins/hello-world/plugin.toml](../examples/plugins/hello-world/plugin.toml): a minimal widget plugin.

@@ -19,7 +19,7 @@ with librsvg:
 rsvg-convert -o sigil.png sigil.svg
 ```
 
-The wallpaper (`examples/themes/genshin/wallpaper.mp4`) is example media, not part
+The wallpaper (`examples/themes/genshin/assets/wallpaper.mp4`) is example media, not part
 of the drawn asset pack. Check its provenance before redistributing it.
 
 

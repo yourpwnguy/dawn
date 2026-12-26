@@ -11,11 +11,11 @@ dawn dev --theme kinich --size 1600x900
 dawn dev --no-hud
 ```
 
-`PATH` may be a `config.toml` or a DSB bundle directory. A directory is checked
-with the same validator as `dawn check` first; the revision and every rule issue
-are printed, and an invalid tree exits nonzero before a window opens. With no
-`PATH` and no `--theme`, the normal discovery order applies (`--config`,
-`DAWN_CONFIG`, then `/etc/dawn/config.toml`).
+`PATH` may be a `config.toml` or a DSB-1 bundle directory. A directory is checked
+with the same validator as `dawn check` first; every rule issue is printed, and
+an invalid tree exits nonzero before a window opens. With no `PATH` and no
+`--theme`, the normal discovery order applies (`--config`, `DAWN_CONFIG`, then
+`/etc/dawn/config.toml`).
 
 `--theme ID` resolves an installed bundle exactly like `--theme` on a normal
 run. The window title is `dawn dev <bundle id or config path>`.

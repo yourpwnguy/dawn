@@ -32,7 +32,7 @@ with librsvg:
 rsvg-convert -o crest.png crest.svg
 ```
 
-The wallpaper (`examples/themes/hutao-chibi/wallpaper.mp4`) is example media, not
+The wallpaper (`examples/themes/hutao-chibi/assets/wallpaper.mp4`) is example media, not
 part of the drawn asset pack. Check its provenance before redistributing it.
 
 

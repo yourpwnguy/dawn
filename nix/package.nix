@@ -13,12 +13,7 @@ let
         !(lib.hasPrefix "target" relative)
         && !(lib.hasPrefix ".git" relative)
         && !(lib.hasPrefix "docs" relative)
-        && !(lib.hasPrefix "examples/themes" relative)
-        && (
-          !(lib.hasPrefix "examples/" relative)
-          || type == "directory"
-          || lib.hasSuffix "/examples/wallpapers/input.mp4" (toString path)
-        );
+        && !(lib.hasPrefix "examples" relative);
   };
 in
 rustPlatform.buildRustPackage {

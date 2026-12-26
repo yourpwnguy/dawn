@@ -255,16 +255,9 @@ fn run_with(
   // DAWN_GPU to this value.
   let gpu = config.gpu.clone();
   let dev = dev_start.map(|start| DevRuntime::new(start, &config, proxy.clone()));
-  let boot = crate::rituals::on_boot(&config.rituals);
   let mut app = App::new(config, sessions, plugins, Some(worker), warning, dry_run);
   app.attach_audio(audio);
   app.audio().play(crate::audio::Event::Boot);
-  for event in &boot.events {
-    app.audio().play(*event);
-  }
-  if let Some(note) = boot.note {
-    app.set_boot_note(note);
-  }
 
   let mut media = Vec::new();
   for state in app.media_states() {

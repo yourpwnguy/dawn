@@ -39,16 +39,11 @@ pub enum Event {
   Failure,
   Cancel,
   SessionChange,
-  RarityCommon,
-  RarityRare,
-  RaritySaga,
-  Milestone,
-  Achievement,
   ErrorConfig,
 }
 
 impl Event {
-  pub const ALL: [Self; 15] = [
+  pub const ALL: [Self; 10] = [
     Self::Boot,
     Self::Key,
     Self::Backspace,
@@ -58,11 +53,6 @@ impl Event {
     Self::Failure,
     Self::Cancel,
     Self::SessionChange,
-    Self::RarityCommon,
-    Self::RarityRare,
-    Self::RaritySaga,
-    Self::Milestone,
-    Self::Achievement,
     Self::ErrorConfig,
   ];
 
@@ -78,11 +68,6 @@ impl Event {
       Self::Failure => "failure",
       Self::Cancel => "cancel",
       Self::SessionChange => "session_change",
-      Self::RarityCommon => "rarity_common",
-      Self::RarityRare => "rarity_rare",
-      Self::RaritySaga => "rarity_saga",
-      Self::Milestone => "milestone",
-      Self::Achievement => "achievement",
       Self::ErrorConfig => "error_config",
     }
   }
@@ -480,7 +465,7 @@ impl Drop for AudioHandle {
 }
 
 fn run(rx: mpsc::Receiver<Command>, config: &AudioConfig, dropped: &Arc<AtomicU64>) {
-  let sink: Box<dyn Sink> = match AlsaSink::open(&config.device) {
+  let sink: Box<dyn Sink> = match AlsaSink::open_playback(&config.device) {
     Ok(sink) => Box::new(sink),
     Err(error) => {
       warn!("audio: {error}; continuing silently");

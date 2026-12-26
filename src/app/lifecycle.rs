@@ -77,7 +77,6 @@ impl App {
       session_changed_at: None,
       splash,
       audio: AudioHandle::disabled(),
-      rituals: config.rituals,
     }
   }
 
@@ -90,14 +89,6 @@ impl App {
   #[must_use]
   pub fn audio(&self) -> &AudioHandle {
     &self.audio
-  }
-
-  /// Shows a boot note from the rituals engine. It never replaces an existing
-  /// status such as "no sessions", because that error is more important.
-  pub fn set_boot_note(&mut self, text: String) {
-    if self.status.is_none() {
-      self.status = Some(Line::info(text));
-    }
   }
 
   /// Swaps the theme and widget list after a successful hot reload.

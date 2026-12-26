@@ -10,7 +10,7 @@ fullscreen = true
 
 [background]
 kind = "video"
-image = "wallpaper.mp4"
+image = "assets/wallpaper.mp4"
 fit = "cover"
 fps = 0
 memory_limit_mb = 1024

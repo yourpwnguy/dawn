@@ -10,11 +10,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// The sample clip checked into `examples/wallpapers`. Tests skip instead of
+/// The sample clip checked into `tests/fixtures`. Tests skip instead of
 /// failing on a machine without ffmpeg, because video is an optional feature
 /// and a build host should not need a media stack just to run `cargo test`.
 fn sample_video() -> PathBuf {
-  Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/wallpapers/input.mp4")
+  Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sample.mp4")
 }
 
 fn ffmpeg_available() -> bool {

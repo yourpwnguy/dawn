@@ -136,14 +136,22 @@ deprecated XDG store used by packaging tests and sandboxes.
 
 ## Install the binary
 
-Copy it to a directory on the greeter's `PATH`:
+Install it to `/usr/local/bin/dawn` with make:
+
+```sh
+make build
+sudo make install
+```
+
+`make install` only copies the already-built binary, so it does not invoke
+Cargo or depend on root's Rust toolchain. Or copy the release binary directly:
 
 ```sh
 sudo install -Dm755 target/release/dawn /usr/local/bin/dawn
 ```
 
-Use `/usr/bin/dawn` if your package manager owns that prefix. There is nothing
-else to run.
+Use `sudo make install PREFIX=/usr` when your package manager owns that prefix,
+or `DESTDIR` for a staged package install. There is nothing else to run.
 
 ## Audio permissions
 
@@ -213,7 +221,7 @@ reason.
 
 ## Use a theme bundle
 
-A DSB-2 bundle is one directory with exactly four required artifacts. Media
+A DSB-1 bundle is one directory with exactly four required artifacts. Media
 lives under `assets/`. The normative layout, manifest schema, and numbered
 validation rules are in [bundle-spec.md](bundle-spec.md).
 
@@ -230,18 +238,15 @@ midnight/
 `theme.toml` describes the bundle:
 
 ```toml
-[spec]
-revision = 2
-
-[bundle]
+schema = 1
 id = "midnight"
 name = "Midnight"
 version = "1.0.0"
 description = "A dark cardless login."
 preview = "preview.webp"
 
-[bundle.engine]
-min = "0.5.0"
+[engine]
+min = "0.7.0"
 
 [[author]]
 name = "Ada Grey"
@@ -275,27 +280,18 @@ The default store is `/usr/share/dawn/themes`. A real greeter runs as the
 themes are the normal choice. `dawn add` asks for sudo itself when it has a
 terminal and the store is not writable; `DAWN_NO_SUDO=1` prints the command
 instead. `--user` installs into `$XDG_DATA_HOME/dawn/themes`, normally
-`~/.local/share/dawn/themes`, for packaging tests and sandboxes. `--system` is
-still accepted and is now the default. Lookup checks the system store and every
-`DAWN_THEME_DIRS` entry first; a theme that exists only in the user store still
-loads but warns that it should be reinstalled with `dawn add PATH --force`.
+`~/.local/share/dawn/themes`, for packaging tests and sandboxes. Lookup checks
+the system store and every `DAWN_THEME_DIRS` entry first; a theme that exists
+only in the user store still loads but warns that it should be reinstalled
+with `dawn add PATH --force`.
 
 `dawn add` validates the manifest, the full config, every asset reference, and
-the tree against the DSB-2 rules. It rejects symlinks, absolute asset paths,
+the tree against the DSB-1 rules. It rejects symlinks, absolute asset paths,
 references outside `assets/`, and bundles larger than 8 GiB. Installs are staged
 and renamed into place, so a failed validation leaves the previous theme
 untouched. Pass `--force` to replace an installed theme with the same id.
-
-Revision 1 bundles still install as before, with one warning naming the
-migration command. Upgrade a tree in place with:
-
-```sh
-dawn add ./old-theme --migrate --force
-```
-
-Migration moves root-level media into `assets/`, patches the matching config
-references, fills in a placeholder author marked as a TODO, rewrites the
-manifest as revision 2, and validates the result before replacing anything.
+There is no migration command: a bundle that does not satisfy DSB-1 is
+rejected.
 
 Select the boot theme by id:
 
@@ -322,10 +318,9 @@ dawn --theme midnight --dry-run
 ```
 
 Remove a system theme with `dawn remove midnight` (the default store).
-Use `dawn remove --user midnight` for the user store; `--system` is still
-accepted. `dawn list` shows each theme's id, version, source, name, and which
-one is active. Broken bundles are reported as warnings and skipped instead of
-breaking the list.
+Use `dawn remove --user midnight` for the user store. `dawn list` shows each
+theme's id, version, source, name, and which one is active. Broken bundles are
+reported as warnings and skipped instead of breaking the list.
 
 The repository has six complete bundles under `examples/themes/` you can add,
 inspect, or copy as a starting point.

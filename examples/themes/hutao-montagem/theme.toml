@@ -6,4 +6,8 @@ description = "A rhythm-game encore: crimson splash card, beat-clocked marquee a
 preview = "preview.webp"
 
 [engine]
-min = "0.6.3"
+min = "0.7.0"
+
+[[author]]
+name = "dawn contributors"
+role = "layout, palette, artwork"

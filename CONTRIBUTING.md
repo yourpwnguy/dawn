@@ -30,7 +30,7 @@ succeeds; run the tests and read the output.
 Visual changes need a screenshot check at 1920x1080 and 1366x768:
 
 ```sh
-./target/release/dawn --config examples/config.toml \
+./target/release/dawn --config examples/themes/kinich/config.toml \
   --screenshot /tmp/dawn.png --size 1920x1080
 ```
 
@@ -40,7 +40,7 @@ the window. A headless check can use Xvfb:
 ```sh
 Xvfb :99 -screen 0 1280x800x24 &
 DISPLAY=:99 XDG_STATE_HOME=/tmp/dawn-verify \
-  ./target/release/dawn --config examples/config.toml --dry-run
+  ./target/release/dawn --config examples/themes/kinich/config.toml --dry-run
 ```
 
 ## Dependency policy

@@ -1,6 +1,6 @@
 [package]
 name = "dawn"
-version = "0.6.3"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.89"
 description = "A GPU-composited greetd login greeter with animated wallpapers, themes, widgets, and declarative plugins"
@@ -9,10 +9,8 @@ readme = "README.md"
 keywords = ["greetd", "greeter", "wayland", "login", "wallpaper"]
 categories = ["gui", "command-line-utilities"]
 exclude = [
-    "examples/wallpapers/*.mp4",
-    "examples/wallpapers/*.jpg",
-    "examples/wallpapers/*.gif",
-    "examples/themes/*/wallpaper.mp4",
+    "tests/fixtures/sample.mp4",
+    "examples/themes/*/assets/wallpaper.mp4",
 ]
 
 [dependencies]

@@ -2,6 +2,41 @@
 
 All notable changes to dawn are recorded here.
 
+## 0.7.0 - 2026-12-27
+
+### Added
+
+- The DSB-1 bundle specification: one strict schema and one layout for theme
+  bundles. `theme.toml` uses the flat `schema = 1` manifest with required id,
+  name, version, description, `preview = "preview.webp"`, `[engine].min`, and
+  at least one `[[author]]`. All media lives under `assets/`. `dawn check`
+  and `dawn add` share the same numbered validator in `theme::spec`.
+- All six example themes are DSB-1 bundles: wallpapers moved under `assets/`,
+  engine minimums set to `0.7.0`, and authors added. Their previews fit the
+  1600x1080 ceiling.
+- `dawn new` scaffolds a DSB-1 bundle with the current engine as its minimum.
+
+### Changed
+
+- Bundle validation is strict with no compatibility modes. Old revision 1 and
+  nested DSB-2 manifests are rejected with a numbered rule issue.
+- `dawn add` and `dawn remove` no longer accept the redundant `--system` flag;
+  the system store remains the default and `--user` is the explicit opt-out.
+- Playback falls back through the auto ALSA candidate chain when a pinned
+  device is unavailable, so a dry run inside a desktop session can use PipeWire
+  instead of running silently when the raw card is busy.
+- The `examples/` tree now contains only the six DSB-1 showcase bundles. The
+  scratch showcase configs, wallpaper sources, snippets, sample plugin, and GIF
+  were removed; the video test fixture moved to `tests/fixtures/sample.mp4`.
+
+### Removed
+
+- The `[rituals]` config section, streak/milestone/drop/achievement engine,
+  `dawn rituals` commands, and the five ritual audio events. `[rituals]` is
+  now an unknown config table and the event names are no longer accepted.
+- The bundle migration command and module (`dawn add --migrate` and its
+  revision 1 to revision 2 rewrite path). The spec is DSB-1 only.
+
 ## 0.6.3 - 2026-10-30
 
 ### Added
